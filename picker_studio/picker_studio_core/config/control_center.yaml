@@ -1,0 +1,2291 @@
+entries:
+  - id: full_vehicle
+    title: 整车路网运行
+    category: 日常运行
+    kind: ros_launch
+    package: picker_launch
+    executable: picker_car_roadnet.launch.py
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      - picker_car_device_node
+      - picker_sensor_node
+      - controller_server
+    conflict_group: sensor_stack
+    risk: normal
+    enabled: true
+  - id: car_base
+    title: 底盘控制
+    category: 日常运行
+    kind: ros_launch
+    package: picker_launch
+    executable: picker_car_base_launch.py
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      - picker_odom_node
+      - picker_ctrl_node
+    conflict_group: base_stack
+    risk: normal
+    enabled: true
+  - id: car_sensor
+    title: 车体传感器
+    category: 日常运行
+    kind: ros_launch
+    package: picker_launch
+    executable: picker_car_sensor_launch.py
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      - picker_car_device_node
+      - picker_sensor_node
+      - lslidar_driver_node
+    conflict_group: sensor_stack
+    risk: normal
+    enabled: true
+  - id: car_nav2
+    title: Nav2 导航
+    category: 日常运行
+    kind: ros_launch
+    package: picker_launch
+    executable: picker_car_nav2_launch.py
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      - controller_server
+      - planner_server
+    conflict_group: nav_stack
+    risk: normal
+    enabled: true
+  - id: bt_main
+    title: BT 任务执行
+    category: 日常运行
+    kind: ros_launch
+    package: picker_bt_main
+    executable: picker_bt_main.launch.py
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      - picker_bt_main_node
+    conflict_group: ""
+    risk: normal
+    enabled: true
+  - id: recovery_location
+    title: RFID 恢复定位
+    category: 日常运行
+    kind: ros_launch
+    package: picker_recovery_location
+    executable: recovery_location.launch.py
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      - picker_recovery_location_node
+    conflict_group: ""
+    risk: normal
+    enabled: true
+  - id: safety_monitoring
+    title: 安全监控与状态上报（systemd 管理）
+    category: 日常运行
+    kind: ros_launch
+    package: picker_studio_bringup
+    executable: picker_safety.launch.py
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      - picker_diagnostics
+      - diagnostic_aggregator
+      - picker_status_gateway
+    conflict_group: ""
+    risk: disabled
+    enabled: false
+  - id: load_map
+    title: 加载地图
+    category: 建图定位
+    kind: ros_launch
+    package: picker_launch
+    executable: load_map_launch.py
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: mapping
+    risk: normal
+    enabled: true
+  - id: map_create
+    title: 在线建图
+    category: 建图定位
+    kind: ros_launch
+    package: picker_launch
+    executable: picker_map_create_launch.py
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: mapping
+    risk: normal
+    enabled: true
+  - id: bag_map_rebuild
+    title: Bag 地图重建
+    category: 建图定位
+    kind: ros_launch
+    package: picker_launch
+    executable: picker_bag_map_rebuild.launch.py
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: mapping
+    risk: normal
+    enabled: true
+  - id: car_no_arm
+    title: 无机械臂整车
+    category: 调试工具
+    kind: ros_launch
+    package: picker_launch
+    executable: picker_car_launch_no_arm.py
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: sensor_stack
+    risk: normal
+    enabled: true
+  - id: legacy_picker_launch
+    title: 旧版整车入口
+    category: 调试工具
+    kind: ros_launch
+    package: picker_launch
+    executable: picker_launch.py
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: sensor_stack
+    risk: confirm
+    enabled: true
+  - id: route_node_editor_wrapper
+    title: 路网节点编辑
+    category: 路网调试
+    kind: ros_launch
+    package: picker_launch
+    executable: picker_car_route_node_editor.launch.py
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: route_tools
+    risk: normal
+    enabled: true
+  - id: route_debug_wrapper
+    title: 路网规划调试
+    category: 路网调试
+    kind: ros_launch
+    package: picker_launch
+    executable: picker_route_plan_debug.launch.py
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: route_tools
+    risk: normal
+    enabled: true
+  - id: route_nav2
+    title: 路网 Nav2 联调
+    category: 路网调试
+    kind: ros_launch
+    package: picker_route_planner
+    executable: roadnet_nav2_route.launch.py
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: route_tools
+    risk: normal
+    enabled: true
+  - id: route_model_tools
+    title: 机器人模型工具
+    category: 路网调试
+    kind: ros_launch
+    package: picker_route_planner
+    executable: robot_model_tools.launch.py
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: route_tools
+    risk: normal
+    enabled: true
+  - id: route_node_editor
+    title: 路网节点编辑器
+    category: 路网调试
+    kind: ros_launch
+    package: picker_route_planner
+    executable: route_node_editor.launch.py
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: route_tools
+    risk: normal
+    enabled: true
+  - id: route_preview
+    title: 路网规划预览
+    category: 路网调试
+    kind: ros_launch
+    package: picker_route_planner
+    executable: route_plan_preview.launch.py
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: route_tools
+    risk: normal
+    enabled: true
+  - id: route_tool
+    title: RViz 路网工具
+    category: 路网调试
+    kind: ros_launch
+    package: picker_route_planner
+    executable: route_tool.launch.py
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: route_tools
+    risk: normal
+    enabled: true
+  - id: display_400
+    title: 400 机械臂模型
+    category: 机械臂调试
+    kind: ros_launch
+    package: picker_3d_400
+    executable: display.launch
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: arm_visualization
+    risk: normal
+    enabled: true
+  - id: gazebo_400
+    title: 400 机械臂仿真
+    category: 机械臂调试
+    kind: ros_launch
+    package: picker_3d_400
+    executable: gazebo.launch
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: arm_visualization
+    risk: normal
+    enabled: true
+  - id: display_6axis
+    title: 六轴机械臂模型
+    category: 机械臂调试
+    kind: ros_launch
+    package: picker_3d_6axis
+    executable: display.launch
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: arm_visualization
+    risk: normal
+    enabled: true
+  - id: gazebo_6axis
+    title: 六轴机械臂仿真
+    category: 机械臂调试
+    kind: ros_launch
+    package: picker_3d_6axis
+    executable: gazebo.launch
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: arm_visualization
+    risk: normal
+    enabled: true
+  - id: grab_test
+    title: 抓取动作测试
+    category: 机械臂调试
+    kind: ros_launch
+    package: picker_grab_test_cpp
+    executable: grab_test.launch.py
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: warehouse_grab_test
+    title: 仓库抓取测试
+    category: 机械臂调试
+    kind: ros_launch
+    package: picker_grab_test_cpp
+    executable: warehouse_grab_test.launch.py
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: moveit400_demo
+    title: MoveIt 400 演示
+    category: MoveIt 工具
+    kind: ros_launch
+    package: picker_moveit2_400_config
+    executable: demo.launch.py
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: moveit
+    risk: normal
+    enabled: true
+  - id: moveit400_group
+    title: MoveIt 400 move_group
+    category: MoveIt 工具
+    kind: ros_launch
+    package: picker_moveit2_400_config
+    executable: move_group.launch.py
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: moveit
+    risk: normal
+    enabled: true
+  - id: moveit400_rviz
+    title: MoveIt 400 RViz
+    category: MoveIt 工具
+    kind: ros_launch
+    package: picker_moveit2_400_config
+    executable: moveit_rviz.launch.py
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: moveit
+    risk: normal
+    enabled: true
+  - id: moveit400_rsp
+    title: MoveIt 400 状态发布
+    category: MoveIt 工具
+    kind: ros_launch
+    package: picker_moveit2_400_config
+    executable: rsp.launch.py
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: moveit
+    risk: normal
+    enabled: true
+  - id: moveit400_setup
+    title: MoveIt 400 配置助手
+    category: MoveIt 工具
+    kind: ros_launch
+    package: picker_moveit2_400_config
+    executable: setup_assistant.launch.py
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: moveit
+    risk: normal
+    enabled: true
+  - id: moveit400_controllers
+    title: MoveIt 400 控制器
+    category: MoveIt 工具
+    kind: ros_launch
+    package: picker_moveit2_400_config
+    executable: spawn_controllers.launch.py
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: moveit
+    risk: confirm
+    enabled: true
+  - id: moveit400_tf
+    title: MoveIt 400 静态 TF
+    category: MoveIt 工具
+    kind: ros_launch
+    package: picker_moveit2_400_config
+    executable: static_virtual_joint_tfs.launch.py
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: moveit
+    risk: normal
+    enabled: true
+  - id: moveit400_db
+    title: MoveIt 400 数据库
+    category: MoveIt 工具
+    kind: ros_launch
+    package: picker_moveit2_400_config
+    executable: warehouse_db.launch.py
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: moveit
+    risk: normal
+    enabled: true
+  - id: moveit6_demo
+    title: MoveIt 六轴演示
+    category: MoveIt 工具
+    kind: ros_launch
+    package: picker_moveit2_6axis_config
+    executable: demo.launch.py
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: moveit
+    risk: normal
+    enabled: true
+  - id: moveit6_group
+    title: MoveIt 六轴 move_group
+    category: MoveIt 工具
+    kind: ros_launch
+    package: picker_moveit2_6axis_config
+    executable: move_group.launch.py
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: moveit
+    risk: normal
+    enabled: true
+  - id: moveit6_rviz
+    title: MoveIt 六轴 RViz
+    category: MoveIt 工具
+    kind: ros_launch
+    package: picker_moveit2_6axis_config
+    executable: moveit_rviz.launch.py
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: moveit
+    risk: normal
+    enabled: true
+  - id: moveit6_rsp
+    title: MoveIt 六轴状态发布
+    category: MoveIt 工具
+    kind: ros_launch
+    package: picker_moveit2_6axis_config
+    executable: rsp.launch.py
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: moveit
+    risk: normal
+    enabled: true
+  - id: moveit6_setup
+    title: MoveIt 六轴配置助手
+    category: MoveIt 工具
+    kind: ros_launch
+    package: picker_moveit2_6axis_config
+    executable: setup_assistant.launch.py
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: moveit
+    risk: normal
+    enabled: true
+  - id: moveit6_controllers
+    title: MoveIt 六轴控制器
+    category: MoveIt 工具
+    kind: ros_launch
+    package: picker_moveit2_6axis_config
+    executable: spawn_controllers.launch.py
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: moveit
+    risk: confirm
+    enabled: true
+  - id: moveit6_tf
+    title: MoveIt 六轴静态 TF
+    category: MoveIt 工具
+    kind: ros_launch
+    package: picker_moveit2_6axis_config
+    executable: static_virtual_joint_tfs.launch.py
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: moveit
+    risk: normal
+    enabled: true
+  - id: moveit6_db
+    title: MoveIt 六轴数据库
+    category: MoveIt 工具
+    kind: ros_launch
+    package: picker_moveit2_6axis_config
+    executable: warehouse_db.launch.py
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: moveit
+    risk: normal
+    enabled: true
+  - id: run_3d_400
+    title: 运行 400 模型脚本
+    category: 旧版脚本
+    kind: script
+    package: ""
+    executable: ""
+    script: run/run_picker_3d_400.sh
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: run_3d_6axis
+    title: 运行六轴模型脚本
+    category: 旧版脚本
+    kind: script
+    package: ""
+    executable: ""
+    script: run/run_picker_3d_6axis.sh
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: run_arm_claw_camera
+    title: 爪部相机
+    category: 旧版脚本
+    kind: script
+    package: ""
+    executable: ""
+    script: run/run_picker_arm_claw_camera.sh
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: normal
+    enabled: true
+  - id: run_arm_device
+    title: 机械臂设备
+    category: 旧版脚本
+    kind: script
+    package: ""
+    executable: ""
+    script: run/run_picker_arm_device.sh
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: run_arm_host
+    title: 机械臂主控
+    category: 旧版脚本
+    kind: script
+    package: ""
+    executable: ""
+    script: run/run_picker_arm_host.sh
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: normal
+    enabled: true
+  - id: run_arm_sensor
+    title: 机械臂传感器
+    category: 旧版脚本
+    kind: script
+    package: ""
+    executable: ""
+    script: run/run_picker_arm_sensor.sh
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: normal
+    enabled: true
+  - id: run_arm_upper_camera
+    title: 上部相机
+    category: 旧版脚本
+    kind: script
+    package: ""
+    executable: ""
+    script: run/run_picker_arm_upper_camera.sh
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: normal
+    enabled: true
+  - id: run_aruco
+    title: ArUco 定位
+    category: 旧版脚本
+    kind: script
+    package: ""
+    executable: ""
+    script: run/run_picker_car_aruco_location.sh
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: normal
+    enabled: true
+  - id: run_car_device
+    title: 小车设备
+    category: 旧版脚本
+    kind: script
+    package: ""
+    executable: ""
+    script: run/run_picker_car_device.sh
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: run_car_sensor
+    title: 小车传感器
+    category: 旧版脚本
+    kind: script
+    package: ""
+    executable: ""
+    script: run/run_picker_car_sensor.sh
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: normal
+    enabled: true
+  - id: run_controller
+    title: 独立控制器
+    category: 旧版脚本
+    kind: script
+    package: ""
+    executable: ""
+    script: run/run_picker_controller.sh
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: normal
+    enabled: true
+  - id: run_launch
+    title: 旧版地图加载
+    category: 旧版脚本
+    kind: script
+    package: ""
+    executable: ""
+    script: run/run_picker_launch.sh
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: run_moveit400
+    title: 旧版 MoveIt 400
+    category: 旧版脚本
+    kind: script
+    package: ""
+    executable: ""
+    script: run/run_picker_movit2_400_config_demo.sh
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: run_moveit400_no_rviz
+    title: 旧版 MoveIt 400 无 RViz
+    category: 旧版脚本
+    kind: script
+    package: ""
+    executable: ""
+    script: run/run_picker_movit2_400_config_demo_unuse_rviz.sh
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: run_moveit6
+    title: 旧版 MoveIt 六轴
+    category: 旧版脚本
+    kind: script
+    package: ""
+    executable: ""
+    script: run/run_picker_movit2_6axis_config_demo.sh
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: run_nav2
+    title: 旧版 Nav2 脚本
+    category: 旧版脚本
+    kind: script
+    package: ""
+    executable: ""
+    script: run/run_picker_nav2.sh
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: disabled
+    enabled: false
+  - id: run_tts
+    title: TTS 语音
+    category: 旧版脚本
+    kind: script
+    package: ""
+    executable: ""
+    script: run/run_picker_tts.sh
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: normal
+    enabled: true
+  - id: config_checker
+    title: 配置一致性检查
+    category: 系统工具
+    kind: tool
+    package: ""
+    executable: ""
+    script: run/picker_config_checker.py
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: normal
+    enabled: true
+  - id: gpu_check
+    title: GPU 综合检查
+    category: 系统工具
+    kind: tool
+    package: ""
+    executable: ""
+    script: run/gpu_check.sh
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: normal
+    enabled: true
+  - id: mali_check
+    title: Mali 驱动诊断
+    category: 系统工具
+    kind: tool
+    package: ""
+    executable: ""
+    script: run/mali_diagnostic.sh
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: normal
+    enabled: true
+  - id: add_swap
+    title: 创建系统 Swap
+    category: 系统工具
+    kind: tool
+    package: ""
+    executable: ""
+    script: run/add_swap.sh
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: disabled
+    enabled: false
+  - id: malware_cleanup
+    title: 高风险系统清理
+    category: 系统工具
+    kind: tool
+    package: ""
+    executable: ""
+    script: run/ss.sh
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: disabled
+    enabled: false
+  - id: build_3d_400
+    title: 构建 picker_3d_400
+    category: 构建工具
+    kind: build_script
+    package: ""
+    executable: ""
+    script: run/bd/build_picker_3d_400.sh
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_3d_6axis
+    title: 构建 picker_3d_6axis
+    category: 构建工具
+    kind: build_script
+    package: ""
+    executable: ""
+    script: run/bd/build_picker_3d_6axis.sh
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_arm_claw_camera
+    title: 构建爪部相机
+    category: 构建工具
+    kind: build_script
+    package: ""
+    executable: ""
+    script: run/bd/build_picker_arm_claw_camera_cpp.sh
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_arm_device
+    title: 构建机械臂设备
+    category: 构建工具
+    kind: build_script
+    package: ""
+    executable: ""
+    script: run/bd/build_picker_arm_device_cpp.sh
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_arm_host
+    title: 构建机械臂主控
+    category: 构建工具
+    kind: build_script
+    package: ""
+    executable: ""
+    script: run/bd/build_picker_arm_host_cpp.sh
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_arm_sensor
+    title: 构建机械臂传感器
+    category: 构建工具
+    kind: build_script
+    package: ""
+    executable: ""
+    script: run/bd/build_picker_arm_sensor_cpp.sh
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_upper_camera
+    title: 构建上部相机
+    category: 构建工具
+    kind: build_script
+    package: ""
+    executable: ""
+    script: run/bd/build_picker_arm_upper_camera_cpp.sh
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_aruco
+    title: 构建 ArUco 定位
+    category: 构建工具
+    kind: build_script
+    package: ""
+    executable: ""
+    script: run/bd/build_picker_car_aruco_location_cpp.sh
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_car_device
+    title: 构建小车设备
+    category: 构建工具
+    kind: build_script
+    package: ""
+    executable: ""
+    script: run/bd/build_picker_car_device_cpp.sh
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_car_sensor
+    title: 构建小车传感器
+    category: 构建工具
+    kind: build_script
+    package: ""
+    executable: ""
+    script: run/bd/build_picker_car_sensor_cpp.sh
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_controller
+    title: 构建独立控制器
+    category: 构建工具
+    kind: build_script
+    package: ""
+    executable: ""
+    script: run/bd/build_picker_controller.sh
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_interfaces
+    title: 构建接口包
+    category: 构建工具
+    kind: build_script
+    package: ""
+    executable: ""
+    script: run/bd/build_picker_interfaces.sh
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_launch
+    title: 构建启动包
+    category: 构建工具
+    kind: build_script
+    package: ""
+    executable: ""
+    script: run/bd/build_picker_launch.sh
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_moveit400
+    title: 构建 MoveIt 400
+    category: 构建工具
+    kind: build_script
+    package: ""
+    executable: ""
+    script: run/bd/build_picker_moveit2_400_config.sh
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_moveit6
+    title: 构建 MoveIt 六轴
+    category: 构建工具
+    kind: build_script
+    package: ""
+    executable: ""
+    script: run/bd/build_picker_moveit2_6axis_config.sh
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_nav2
+    title: 构建导航组件
+    category: 构建工具
+    kind: build_script
+    package: ""
+    executable: ""
+    script: run/bd/build_picker_nav2.sh
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_tts
+    title: 构建 TTS
+    category: 构建工具
+    kind: build_script
+    package: ""
+    executable: ""
+    script: run/bd/build_picker_tts.sh
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_costmap_queue
+    title: 构建 costmap_queue
+    category: 功能包构建
+    kind: package_build
+    package: costmap_queue
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_dwb_core
+    title: 构建 dwb_core
+    category: 功能包构建
+    kind: package_build
+    package: dwb_core
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_dwb_critics
+    title: 构建 dwb_critics
+    category: 功能包构建
+    kind: package_build
+    package: dwb_critics
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_dwb_msgs
+    title: 构建 dwb_msgs
+    category: 功能包构建
+    kind: package_build
+    package: dwb_msgs
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_dwb_plugins
+    title: 构建 dwb_plugins
+    category: 功能包构建
+    kind: package_build
+    package: dwb_plugins
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_egg_harvest_vision
+    title: 构建 egg_harvest_vision
+    category: 功能包构建
+    kind: package_build
+    package: egg_harvest_vision
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_karto_sdk
+    title: 构建 karto_sdk
+    category: 功能包构建
+    kind: package_build
+    package: karto_sdk
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_lslidar_driver
+    title: 构建 lslidar_driver
+    category: 功能包构建
+    kind: package_build
+    package: lslidar_driver
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_lslidar_msgs
+    title: 构建 lslidar_msgs
+    category: 功能包构建
+    kind: package_build
+    package: lslidar_msgs
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_moveit_calibration_gui
+    title: 构建 moveit_calibration_gui
+    category: 功能包构建
+    kind: package_build
+    package: moveit_calibration_gui
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_moveit_calibration_plugins
+    title: 构建 moveit_calibration_plugins
+    category: 功能包构建
+    kind: package_build
+    package: moveit_calibration_plugins
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_nav2_amcl
+    title: 构建 nav2_amcl
+    category: 功能包构建
+    kind: package_build
+    package: nav2_amcl
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_nav2_behavior_tree
+    title: 构建 nav2_behavior_tree
+    category: 功能包构建
+    kind: package_build
+    package: nav2_behavior_tree
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_nav2_behaviors
+    title: 构建 nav2_behaviors
+    category: 功能包构建
+    kind: package_build
+    package: nav2_behaviors
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_nav2_bringup
+    title: 构建 nav2_bringup
+    category: 功能包构建
+    kind: package_build
+    package: nav2_bringup
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_nav2_bt_navigator
+    title: 构建 nav2_bt_navigator
+    category: 功能包构建
+    kind: package_build
+    package: nav2_bt_navigator
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_nav2_collision_monitor
+    title: 构建 nav2_collision_monitor
+    category: 功能包构建
+    kind: package_build
+    package: nav2_collision_monitor
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_nav2_common
+    title: 构建 nav2_common
+    category: 功能包构建
+    kind: package_build
+    package: nav2_common
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_nav2_constrained_smoother
+    title: 构建 nav2_constrained_smoother
+    category: 功能包构建
+    kind: package_build
+    package: nav2_constrained_smoother
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_nav2_controller
+    title: 构建 nav2_controller
+    category: 功能包构建
+    kind: package_build
+    package: nav2_controller
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_nav2_core
+    title: 构建 nav2_core
+    category: 功能包构建
+    kind: package_build
+    package: nav2_core
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_nav2_costmap_2d
+    title: 构建 nav2_costmap_2d
+    category: 功能包构建
+    kind: package_build
+    package: nav2_costmap_2d
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_nav2_dwb_controller
+    title: 构建 nav2_dwb_controller
+    category: 功能包构建
+    kind: package_build
+    package: nav2_dwb_controller
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_nav2_graceful_controller
+    title: 构建 nav2_graceful_controller
+    category: 功能包构建
+    kind: package_build
+    package: nav2_graceful_controller
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_nav2_lifecycle_manager
+    title: 构建 nav2_lifecycle_manager
+    category: 功能包构建
+    kind: package_build
+    package: nav2_lifecycle_manager
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_nav2_loopback_sim
+    title: 构建 nav2_loopback_sim
+    category: 功能包构建
+    kind: package_build
+    package: nav2_loopback_sim
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_nav2_map_server
+    title: 构建 nav2_map_server
+    category: 功能包构建
+    kind: package_build
+    package: nav2_map_server
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_nav2_mppi_controller
+    title: 构建 nav2_mppi_controller
+    category: 功能包构建
+    kind: package_build
+    package: nav2_mppi_controller
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_nav2_msgs
+    title: 构建 nav2_msgs
+    category: 功能包构建
+    kind: package_build
+    package: nav2_msgs
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_nav2_navfn_planner
+    title: 构建 nav2_navfn_planner
+    category: 功能包构建
+    kind: package_build
+    package: nav2_navfn_planner
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_nav2_planner
+    title: 构建 nav2_planner
+    category: 功能包构建
+    kind: package_build
+    package: nav2_planner
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_nav2_regulated_pure_pursuit_controller
+    title: 构建 nav2_regulated_pure_pursuit_controller
+    category: 功能包构建
+    kind: package_build
+    package: nav2_regulated_pure_pursuit_controller
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_nav2_rotation_shim_controller
+    title: 构建 nav2_rotation_shim_controller
+    category: 功能包构建
+    kind: package_build
+    package: nav2_rotation_shim_controller
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_nav2_route
+    title: 构建 nav2_route
+    category: 功能包构建
+    kind: package_build
+    package: nav2_route
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_nav2_rviz_plugins
+    title: 构建 nav2_rviz_plugins
+    category: 功能包构建
+    kind: package_build
+    package: nav2_rviz_plugins
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_nav2_simple_commander
+    title: 构建 nav2_simple_commander
+    category: 功能包构建
+    kind: package_build
+    package: nav2_simple_commander
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_nav2_smac_planner
+    title: 构建 nav2_smac_planner
+    category: 功能包构建
+    kind: package_build
+    package: nav2_smac_planner
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_nav2_smoother
+    title: 构建 nav2_smoother
+    category: 功能包构建
+    kind: package_build
+    package: nav2_smoother
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_nav2_theta_star_planner
+    title: 构建 nav2_theta_star_planner
+    category: 功能包构建
+    kind: package_build
+    package: nav2_theta_star_planner
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_nav2_util
+    title: 构建 nav2_util
+    category: 功能包构建
+    kind: package_build
+    package: nav2_util
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_nav2_velocity_smoother
+    title: 构建 nav2_velocity_smoother
+    category: 功能包构建
+    kind: package_build
+    package: nav2_velocity_smoother
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_nav2_voxel_grid
+    title: 构建 nav2_voxel_grid
+    category: 功能包构建
+    kind: package_build
+    package: nav2_voxel_grid
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_nav2_waypoint_follower
+    title: 构建 nav2_waypoint_follower
+    category: 功能包构建
+    kind: package_build
+    package: nav2_waypoint_follower
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_nav_2d_msgs
+    title: 构建 nav_2d_msgs
+    category: 功能包构建
+    kind: package_build
+    package: nav_2d_msgs
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_nav_2d_utils
+    title: 构建 nav_2d_utils
+    category: 功能包构建
+    kind: package_build
+    package: nav_2d_utils
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_navigation2
+    title: 构建 navigation2
+    category: 功能包构建
+    kind: package_build
+    package: navigation2
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_opennav_docking
+    title: 构建 opennav_docking
+    category: 功能包构建
+    kind: package_build
+    package: opennav_docking
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_opennav_docking_bt
+    title: 构建 opennav_docking_bt
+    category: 功能包构建
+    kind: package_build
+    package: opennav_docking_bt
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_opennav_docking_core
+    title: 构建 opennav_docking_core
+    category: 功能包构建
+    kind: package_build
+    package: opennav_docking_core
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_picker_3d_400
+    title: 构建 picker_3d_400
+    category: 功能包构建
+    kind: package_build
+    package: picker_3d_400
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_picker_3d_6axis
+    title: 构建 picker_3d_6axis
+    category: 功能包构建
+    kind: package_build
+    package: picker_3d_6axis
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_picker_arm_claw_camera_cpp
+    title: 构建 picker_arm_claw_camera_cpp
+    category: 功能包构建
+    kind: package_build
+    package: picker_arm_claw_camera_cpp
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_picker_arm_device_cpp
+    title: 构建 picker_arm_device_cpp
+    category: 功能包构建
+    kind: package_build
+    package: picker_arm_device_cpp
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_picker_arm_host_cpp
+    title: 构建 picker_arm_host_cpp
+    category: 功能包构建
+    kind: package_build
+    package: picker_arm_host_cpp
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_picker_arm_sensor_cpp
+    title: 构建 picker_arm_sensor_cpp
+    category: 功能包构建
+    kind: package_build
+    package: picker_arm_sensor_cpp
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_picker_arm_upper_camera_cpp
+    title: 构建 picker_arm_upper_camera_cpp
+    category: 功能包构建
+    kind: package_build
+    package: picker_arm_upper_camera_cpp
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_picker_bt_main
+    title: 构建 picker_bt_main
+    category: 功能包构建
+    kind: package_build
+    package: picker_bt_main
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_picker_car_base_cpp
+    title: 构建 picker_car_base_cpp
+    category: 功能包构建
+    kind: package_build
+    package: picker_car_base_cpp
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_picker_car_device_cpp
+    title: 构建 picker_car_device_cpp
+    category: 功能包构建
+    kind: package_build
+    package: picker_car_device_cpp
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_picker_car_sensor_cpp
+    title: 构建 picker_car_sensor_cpp
+    category: 功能包构建
+    kind: package_build
+    package: picker_car_sensor_cpp
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_picker_controller_cpp
+    title: 构建 picker_controller_cpp
+    category: 功能包构建
+    kind: package_build
+    package: picker_controller_cpp
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_picker_grab_test_cpp
+    title: 构建 picker_grab_test_cpp
+    category: 功能包构建
+    kind: package_build
+    package: picker_grab_test_cpp
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_picker_interfaces
+    title: 构建 picker_interfaces
+    category: 功能包构建
+    kind: package_build
+    package: picker_interfaces
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_picker_launch
+    title: 构建 picker_launch
+    category: 功能包构建
+    kind: package_build
+    package: picker_launch
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_picker_localization_shaper
+    title: 构建 picker_localization_shaper
+    category: 功能包构建
+    kind: package_build
+    package: picker_localization_shaper
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_picker_moveit2_400_config
+    title: 构建 picker_moveit2_400_config
+    category: 功能包构建
+    kind: package_build
+    package: picker_moveit2_400_config
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_picker_moveit2_6axis_config
+    title: 构建 picker_moveit2_6axis_config
+    category: 功能包构建
+    kind: package_build
+    package: picker_moveit2_6axis_config
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_picker_nav_controller
+    title: 构建 picker_nav_controller
+    category: 功能包构建
+    kind: package_build
+    package: picker_nav_controller
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_picker_recovery_location
+    title: 构建 picker_recovery_location
+    category: 功能包构建
+    kind: package_build
+    package: picker_recovery_location
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_picker_route_planner
+    title: 构建 picker_route_planner
+    category: 功能包构建
+    kind: package_build
+    package: picker_route_planner
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_picker_studio_core
+    title: 构建 picker_studio_core
+    category: 功能包构建
+    kind: package_build
+    package: picker_studio_core
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_picker_studio_desktop
+    title: 构建 picker_studio_desktop
+    category: 功能包构建
+    kind: package_build
+    package: picker_studio_desktop
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_picker_studio_safety
+    title: 构建 picker_studio_safety
+    category: 功能包构建
+    kind: package_build
+    package: picker_studio_safety
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_picker_studio_web
+    title: 构建 picker_studio_web
+    category: 功能包构建
+    kind: package_build
+    package: picker_studio_web
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_picker_studio_bringup
+    title: 构建 picker_studio_bringup
+    category: 功能包构建
+    kind: package_build
+    package: picker_studio_bringup
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_picker_tts_cpp
+    title: 构建 picker_tts_cpp
+    category: 功能包构建
+    kind: package_build
+    package: picker_tts_cpp
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_robot_localization
+    title: 构建 robot_localization
+    category: 功能包构建
+    kind: package_build
+    package: robot_localization
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_serial
+    title: 构建 serial
+    category: 功能包构建
+    kind: package_build
+    package: serial
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_slam_toolbox
+    title: 构建 slam_toolbox
+    category: 功能包构建
+    kind: package_build
+    package: slam_toolbox
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: launch_egg_harvest_vision_egg_harvest_vision.launch.py
+    title: egg_harvest_vision/egg_harvest_vision.launch.py
+    category: 扫描发现 launch
+    kind: ros_launch
+    package: egg_harvest_vision
+    executable: egg_harvest_vision.launch.py
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: launch_egg_harvest_vision_egg_rod_depth.launch.py
+    title: egg_harvest_vision/egg_rod_depth.launch.py
+    category: 扫描发现 launch
+    kind: ros_launch
+    package: egg_harvest_vision
+    executable: egg_rod_depth.launch.py
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+profiles:
+  - id: full_vehicle
+    title: 一键整车
+    entries:
+      - full_vehicle
+  - id: chassis
+    title: 底盘与传感器
+    entries:
+      - car_sensor
+      - car_base
+  - id: navigation
+    title: 路网导航
+    entries:
+      - car_nav2
+      - recovery_location
+      - safety_monitoring
+  - id: mapping
+    title: 在线建图
+    entries:
+      - map_create
+  - id: route_debug
+    title: 规划调试
+    entries:
+      - route_debug_wrapper
+  - id: arm_debug
+    title: 六轴机械臂调试
+    entries:
+      - moveit6_demo

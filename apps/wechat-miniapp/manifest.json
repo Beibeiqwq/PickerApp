@@ -1,0 +1,19 @@
+{
+    "name" : "PickerApp WeChat Mini Program",
+    "appid" : "__UNI__47D7D72",
+    "description" : "PickerApp WeChat mini program",
+    "versionName" : "1.0.0",
+    "versionCode" : "100",
+    "transformPx" : false,
+    "vueVersion" : "3",
+    "mp-weixin" : {
+        "appid" : "wx4b2f097cf33dec86",
+        "setting" : {
+            "urlCheck" : false
+        },
+        "usingComponents" : true
+    },
+    "uniStatistics" : {
+        "enable" : false
+    }
+}

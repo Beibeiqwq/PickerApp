@@ -1,0 +1,15 @@
+rfid_recovery_poses:
+  tag_001:
+    left:
+      pose_valid: true
+      frame_id: map
+      child_frame_id: base_link
+      x: 0.0
+      y: 0.0
+      yaw: 0.0
+      stamp:
+        sec: 0
+        nanosec: 0
+      source: warehouse_editor
+      sample_count: 1
+      zone: "unknown"

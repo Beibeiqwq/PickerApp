@@ -1,0 +1,34 @@
+const TOKEN_KEY = 'picker_token'
+const USER_KEY = 'picker_user'
+
+export function getToken() {
+  return uni.getStorageSync(TOKEN_KEY) || ''
+}
+
+export function getCurrentUser() {
+  return uni.getStorageSync(USER_KEY) || null
+}
+
+export function setSession(token, user) {
+  uni.setStorageSync(TOKEN_KEY, token)
+  uni.setStorageSync(USER_KEY, user)
+}
+
+export function updateCurrentUser(patch) {
+  const current = getCurrentUser() || {}
+  const next = {
+    ...current,
+    ...patch
+  }
+  uni.setStorageSync(USER_KEY, next)
+  return next
+}
+
+export function clearSession() {
+  uni.removeStorageSync(TOKEN_KEY)
+  uni.removeStorageSync(USER_KEY)
+}
+
+export function isAdmin(user = getCurrentUser()) {
+  return user?.role === 'admin'
+}

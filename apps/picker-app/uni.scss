@@ -1,0 +1,49 @@
+/* uni-app 全局样式变量与多端响应式断点配置 */
+
+$uni-color-primary: #0f8f99;
+$uni-color-success: #16a34a;
+$uni-color-warning: #d97706;
+$uni-color-error: #dc2626;
+
+$uni-text-color: #172033;
+$uni-text-color-inverse: #ffffff;
+$uni-text-color-grey: #697586;
+$uni-text-color-placeholder: #98a2b3;
+$uni-text-color-disable: #cbd5e1;
+
+$uni-bg-color: #ffffff;
+$uni-bg-color-grey: #f6f8fb;
+$uni-bg-color-hover: #f1f5f9;
+$uni-bg-color-mask: rgba(15, 23, 42, 0.45);
+
+$uni-border-color: #e2e8f0;
+
+$uni-font-size-sm: 12px;
+$uni-font-size-base: 14px;
+$uni-font-size-lg: 16px;
+
+$uni-img-size-sm: 20px;
+$uni-img-size-base: 26px;
+$uni-img-size-lg: 40px;
+
+$uni-border-radius-sm: 6px;
+$uni-border-radius-base: 12px;
+$uni-border-radius-lg: 16px;
+$uni-border-radius-circle: 50%;
+
+$uni-spacing-row-sm: 8px;
+$uni-spacing-row-base: 14px;
+$uni-spacing-row-lg: 20px;
+
+$uni-spacing-col-sm: 6px;
+$uni-spacing-col-base: 10px;
+$uni-spacing-col-lg: 16px;
+
+$uni-opacity-disabled: 0.4;
+
+$uni-color-title: #172033;
+$uni-font-size-title: 20px;
+$uni-color-subtitle: #475467;
+$uni-font-size-subtitle: 16px;
+$uni-color-paragraph: #344054;
+$uni-font-size-paragraph: 14px;

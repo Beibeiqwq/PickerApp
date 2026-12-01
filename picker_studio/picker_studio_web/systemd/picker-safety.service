@@ -1,0 +1,26 @@
+[Unit]
+Description=Picker Safety Monitoring
+Wants=network-online.target
+After=network-online.target
+Before=picker-web-console.service
+
+[Service]
+Type=simple
+LogsDirectory=picker
+LogsDirectoryMode=0755
+Environment=RCUTILS_LOGGING_USE_STDOUT=1
+Environment=RCUTILS_LOGGING_BUFFERED_STREAM=0
+StandardOutput=append:/var/log/picker/safety.log
+StandardError=append:/var/log/picker/safety.log
+User=root
+WorkingDirectory=/
+EnvironmentFile=-/etc/picker/picker_web_console.env
+EnvironmentFile=-/etc/picker_web_console.env
+ExecStart=/bin/bash -lc 'set -e; test -n "${PICKER_WS:-}"; source /opt/ros/humble/setup.bash; source "$PICKER_WS/install/setup.bash"; exec ros2 launch picker_studio_bringup picker_safety.launch.py config_dir:="${PICKER_CONFIG_ROOT:-$PICKER_WS/config}" params_file:="${PICKER_SAFETY_PARAMS_FILE:-$PICKER_WS/config/picker_studio/picker_safety_params.yaml}"'
+Restart=always
+RestartSec=3
+KillSignal=SIGINT
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target

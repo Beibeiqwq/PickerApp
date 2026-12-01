@@ -1,0 +1,188 @@
+import { request } from './request'
+
+function withQuery(url, keyword) {
+  const q = String(keyword || '').trim()
+  if (!q) return url
+  return `${url}?q=${encodeURIComponent(q)}`
+}
+
+function withParams(url, params = {}) {
+  const query = Object.entries(params)
+    .filter(([, value]) => value !== undefined && value !== null && value !== '')
+    .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value)}`)
+  return query.length ? `${url}?${query.join('&')}` : url
+}
+
+export async function fetchAdminUsers(keyword = '') {
+  const data = await request({
+    url: withQuery('/api/admin/users', keyword),
+    method: 'GET'
+  })
+  return data.items || []
+}
+
+export async function fetchAdminTransactions({ limit, offset, q } = {}) {
+  const data = await request({
+    url: withParams('/api/admin/transactions', { limit, offset, q }),
+    method: 'GET'
+  })
+  return {
+    items: data.items || [],
+    page: data.page || { limit: Number(limit || 50), offset: Number(offset || 0), hasMore: false }
+  }
+}
+
+export async function fetchAdminDeposits({ status, q } = {}) {
+  const data = await request({
+    url: withParams('/api/admin/deposits', { status, q }),
+    method: 'GET'
+  })
+  return {
+    items: data.items || [],
+    stats: data.stats || {
+      vehicleCount: 0,
+      totalAmountCents: 0,
+      paidAmountCents: 0,
+      unpaidCount: 0,
+      paidCount: 0,
+      refundedCount: 0,
+      waivedCount: 0,
+      pendingRefundCount: 0
+    }
+  }
+}
+
+export async function fetchAdminDepositRefunds(status = '', requestId = '') {
+  const data = await request({
+    url: withParams('/api/admin/deposit-refunds', { status, requestId }),
+    method: 'GET'
+  })
+  return data.items || []
+}
+
+export async function reviewAdminDepositRefund(requestId, action, remark = '') {
+  const data = await request({
+    url: `/api/admin/deposit-refunds/${requestId}/review`,
+    method: 'PUT',
+    data: { action, remark }
+  })
+  return data.data
+}
+
+export async function publishAnnouncement(payload) {
+  return request({
+    url: '/api/admin/announcements',
+    method: 'POST',
+    data: payload
+  })
+}
+
+export async function updateAdminFaultStatus(faultId, status) {
+  const data = await request({
+    url: `/api/admin/faults/${faultId}/status`,
+    method: 'PUT',
+    data: { status }
+  })
+  return data.data
+}
+
+export async function createUser(payload) {
+  return request({
+    url: '/api/admin/users',
+    method: 'POST',
+    data: payload
+  })
+}
+
+export async function updateUser(userId, payload) {
+  return request({
+    url: `/api/admin/users/${userId}`,
+    method: 'PUT',
+    data: payload
+  })
+}
+
+export async function deleteUser(userId) {
+  return request({
+    url: `/api/admin/users/${userId}`,
+    method: 'DELETE'
+  })
+}
+
+export async function bindUserVehicles(userId, vehicleIds) {
+  return request({
+    url: `/api/admin/users/${userId}/vehicles`,
+    method: 'POST',
+    data: { vehicleIds }
+  })
+}
+
+export async function setUserBalance(userId, balanceCents) {
+  return request({
+    url: `/api/admin/users/${userId}/balance`,
+    method: 'POST',
+    data: { balanceCents }
+  })
+}
+
+export async function clearUserOverdue(userId) {
+  return request({
+    url: `/api/admin/users/${userId}/overdue/clear`,
+    method: 'POST'
+  })
+}
+
+export async function fetchAdminVehicles(keyword = '') {
+  const data = await request({
+    url: withQuery('/api/admin/vehicles', keyword),
+    method: 'GET'
+  })
+  return data.items || []
+}
+
+export async function createVehicle(payload) {
+  return request({
+    url: '/api/admin/vehicles',
+    method: 'POST',
+    data: payload
+  })
+}
+
+export async function updateVehicle(vehicleId, payload) {
+  return request({
+    url: `/api/admin/vehicles/${vehicleId}`,
+    method: 'PUT',
+    data: payload
+  })
+}
+
+export async function deleteVehicle(vehicleId) {
+  return request({
+    url: `/api/admin/vehicles/${vehicleId}`,
+    method: 'DELETE'
+  })
+}
+
+export async function setVehicleAuthKey(vehicleId, secret) {
+  return request({
+    url: `/api/admin/vehicles/${vehicleId}/auth-key`,
+    method: 'POST',
+    data: { secret }
+  })
+}
+
+export async function setVehicleBilling(vehicleId, payload) {
+  return request({
+    url: `/api/admin/vehicles/${vehicleId}/billing`,
+    method: 'POST',
+    data: payload
+  })
+}
+
+export async function setVehicleDeposit(vehicleId, payload) {
+  return request({
+    url: `/api/admin/vehicles/${vehicleId}/deposit`,
+    method: 'POST',
+    data: payload
+  })
+}

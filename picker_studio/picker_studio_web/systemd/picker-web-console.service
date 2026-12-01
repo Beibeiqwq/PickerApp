@@ -1,0 +1,26 @@
+[Unit]
+Description=Picker Web Console
+Wants=network-online.target
+Requires=picker-safety.service
+After=network-online.target picker-safety.service
+
+[Service]
+Type=simple
+LogsDirectory=picker
+LogsDirectoryMode=0755
+Environment=RCUTILS_LOGGING_USE_STDOUT=1
+Environment=RCUTILS_LOGGING_BUFFERED_STREAM=0
+StandardOutput=append:/var/log/picker/web-console.log
+StandardError=append:/var/log/picker/web-console.log
+User=root
+WorkingDirectory=/
+EnvironmentFile=-/etc/picker/picker_web_console.env
+EnvironmentFile=-/etc/picker_web_console.env
+ExecStart=/bin/bash -lc 'set -e; test -n "${PICKER_WS:-}"; export PICKER_WEB_TOKEN_FILE="${PICKER_WEB_TOKEN_FILE:-$PICKER_WS/config/secrets/web_token}"; source /opt/ros/humble/setup.bash; source "$PICKER_WS/install/setup.bash"; exec ros2 run picker_studio_web picker_web_console_node --ros-args --log-level info --disable-external-lib-logs -p web_bind_address:=127.0.0.1 -p web_port:=18081 -p remote_web_port:="${PICKER_STUDIO_REMOTE_PORT:-0}" -p remote_requires_local_authorization:="${PICKER_STUDIO_REMOTE_REQUIRES_LOCAL_AUTHORIZATION:-true}" -p remote_motion_enabled:="${PICKER_STUDIO_REMOTE_MOTION_ENABLED:-false}" -p navigation.default_map_file:="${PICKER_DEFAULT_MAP_FILE:-$PICKER_WS/maps/a123/a123.yaml}"'
+Restart=always
+RestartSec=3
+KillSignal=SIGINT
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target

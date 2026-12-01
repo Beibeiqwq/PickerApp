@@ -1,0 +1,25 @@
+[Unit]
+Description=Picker Web Console TLS Proxy
+Requires=picker-web-console.service
+PartOf=picker-web-console.service
+After=picker-web-console.service
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/
+EnvironmentFile=-/etc/picker/picker_web_console.env
+ExecStart=/bin/bash -lc 'set -e; test -n "${PICKER_WS:-}"; test -n "${PICKER_TLS_CERT_FILE:-}"; test -n "${PICKER_TLS_KEY_FILE:-}"; exec /usr/bin/python3 "$PICKER_WS/install/picker_studio_web/share/picker_studio_web/systemd/picker_tls_proxy.py" \
+  --listen-address 0.0.0.0 \
+  --listen-port 8081 \
+  --upstream-address 127.0.0.1 \
+  --upstream-port 18081 \
+  --cert-file "$PICKER_TLS_CERT_FILE" \
+  --key-file "$PICKER_TLS_KEY_FILE"'
+Restart=always
+RestartSec=3
+KillSignal=SIGINT
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target

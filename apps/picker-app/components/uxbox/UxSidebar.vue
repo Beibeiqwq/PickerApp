@@ -1,0 +1,103 @@
+<template>
+  <view class="ux-sidebar" :class="{ 'ux-sidebar-collapsed': collapsed }">
+    <view class="ux-sidebar-brand">
+      <image v-if="!collapsed" class="ux-sidebar-avatar" src="/static/logo.png" mode="aspectFill" />
+      <view v-if="!collapsed">
+        <text class="ux-sidebar-name">智捡管家</text>
+        <text class="ux-sidebar-caption">{{ terminalLabel }}</text>
+      </view>
+      <button class="ux-sidebar-toggle" :aria-label="collapsed ? '展开导航' : '收起导航'" @click="$emit('toggle')">
+        <UxIcon :name="collapsed ? 'chevron-right' : 'chevron-left'" :size="32" />
+      </button>
+    </view>
+
+    <scroll-view scroll-y class="ux-sidebar-scroll">
+      <view v-for="group in groups" :key="group.title" class="ux-sidebar-group">
+        <text v-if="!collapsed" class="ux-sidebar-caption">{{ group.title }}</text>
+        <button
+          v-for="item in group.items"
+          :key="item.id"
+          class="ux-sidebar-link"
+          :class="{ 'ux-sidebar-link-active': isCurrent(item) }"
+          @click="go(item.pageId)"
+        >
+          <UxIcon :name="item.icon" :size="34" />
+          <text>{{ item.label }}</text>
+        </button>
+      </view>
+    </scroll-view>
+
+    <view class="ux-sidebar-user">
+      <image class="ux-sidebar-avatar" :src="avatar" mode="aspectFill" />
+      <view v-if="!collapsed" class="ux-sidebar-user-copy">
+        <text class="ux-sidebar-name">{{ user.displayName || user.phone || '当前用户' }}</text>
+        <text class="ux-sidebar-caption">{{ admin ? '管理员' : '普通用户' }}</text>
+      </view>
+      <button class="ux-sidebar-toggle" aria-label="退出登录" @click="signOut">
+        <UxIcon name="logout" :size="34" />
+      </button>
+    </view>
+  </view>
+</template>
+
+<script setup>
+import { computed } from 'vue'
+import { getUxRoute, getUxSidebarGroups, resolveUxImageUrl } from '../../data/uxbox'
+import { logout } from '../../services/authApi'
+import UxIcon from './UxIcon.vue'
+
+const props = defineProps({
+  user: { type: Object, required: true },
+  collapsed: Boolean,
+  currentRoute: { type: String, default: '' },
+  terminalLabel: { type: String, default: '' }
+})
+defineEmits(['toggle'])
+
+const admin = computed(() => props.user.role === 'admin')
+const groups = computed(() => getUxSidebarGroups(admin.value))
+const avatar = computed(() => resolveUxImageUrl(props.user.avatarUrl, '/static/logo.png'))
+const parents = {
+  'pages/admin/index': 'home_dashboard',
+  'pages/admin/vehicle-detail': 'admin_vehicles',
+  'pages/henhouses/add': 'henhouse_management',
+  'pages/henhouses/detail': 'henhouse_management',
+  'pages/henhouses/edit': 'henhouse_management',
+  'pages/robots/add': 'picker_robot_list',
+  'pages/robots/detail': 'picker_robot_list',
+  'pages/robots/rental': 'picker_robot_list',
+  'pages/robots/daily-fee': 'picker_robot_list',
+  'pages/robots/deposit': 'picker_robot_list',
+  'pages/robots/status': 'picker_robot_list',
+  'pages/robots/fault': 'picker_robot_message_center',
+  'pages/profile/edit': 'user_profile',
+  'pages/profile/transactions': 'user_profile',
+  'pages/recharge/history': 'top_up_account',
+  'pages/recharge/success': 'top_up_account'
+}
+
+function isCurrent(item) {
+  return '/' + props.currentRoute === getUxRoute(item.pageId) || parents[props.currentRoute] === item.pageId
+}
+
+function go(pageId) {
+  const url = getUxRoute(pageId)
+  if ('/' + props.currentRoute !== url) uni.reLaunch({ url })
+}
+
+function signOut() {
+  uni.showModal({
+    title: '退出登录',
+    content: '确认退出当前账号？',
+    success: async ({ confirm }) => {
+      if (!confirm) return
+      try {
+        await logout()
+      } catch {
+        // 即使网络不可用，logout 也会清除本地会话。
+      }
+      uni.reLaunch({ url: getUxRoute('login_page') })
+    }
+  })
+}
+</script>

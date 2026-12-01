@@ -1,0 +1,12 @@
+.env
+.env.*
+!.env.example
+node_modules/
+__pycache__/
+*.pyc
+/server/logs/
+/server/uploads/*
+!/server/uploads/uxbox/
+/server/uploads/uxbox/*
+!/server/uploads/uxbox/images/
+/软件著作权申请材料/
