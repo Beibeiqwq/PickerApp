@@ -1,7 +1,10 @@
 <template>
   <view class="ux-sidebar" :class="{ 'ux-sidebar-collapsed': collapsed }">
     <view class="ux-sidebar-brand">
-      <image v-if="!collapsed" class="ux-sidebar-avatar" src="/static/logo.png" mode="aspectFill" />
+      <view v-if="!collapsed && viewport.isH5" class="ux-sidebar-avatar ux-sidebar-brand-mark" aria-hidden="true">
+        <UxIcon name="car" :size="48" />
+      </view>
+      <image v-else-if="!collapsed" class="ux-sidebar-avatar" src="/static/logo.png" mode="aspectFill" />
       <view v-if="!collapsed">
         <text class="ux-sidebar-name">智捡管家</text>
         <text class="ux-sidebar-caption">{{ terminalLabel }}</text>
@@ -28,7 +31,10 @@
     </scroll-view>
 
     <view class="ux-sidebar-user">
-      <image class="ux-sidebar-avatar" :src="avatar" mode="aspectFill" />
+      <view v-if="viewport.isH5 && !avatar" class="ux-sidebar-avatar ux-sidebar-profile-mark" aria-hidden="true">
+        <UxIcon name="car" :size="48" />
+      </view>
+      <image v-else class="ux-sidebar-avatar" :src="avatar || '/static/logo.png'" mode="aspectFill" />
       <view v-if="!collapsed" class="ux-sidebar-user-copy">
         <text class="ux-sidebar-name">{{ user.displayName || user.phone || '当前用户' }}</text>
         <text class="ux-sidebar-caption">{{ admin ? '管理员' : '普通用户' }}</text>
@@ -44,6 +50,7 @@
 import { computed } from 'vue'
 import { getUxRoute, getUxSidebarGroups, resolveUxImageUrl } from '../../data/uxbox'
 import { logout } from '../../services/authApi'
+import { useViewport } from '../../stores/viewport'
 import UxIcon from './UxIcon.vue'
 
 const props = defineProps({
@@ -56,7 +63,8 @@ defineEmits(['toggle'])
 
 const admin = computed(() => props.user.role === 'admin')
 const groups = computed(() => getUxSidebarGroups(admin.value))
-const avatar = computed(() => resolveUxImageUrl(props.user.avatarUrl, '/static/logo.png'))
+const { viewport } = useViewport()
+const avatar = computed(() => resolveUxImageUrl(props.user.avatarUrl))
 const parents = {
   'pages/admin/index': 'home_dashboard',
   'pages/admin/vehicle-detail': 'admin_vehicles',

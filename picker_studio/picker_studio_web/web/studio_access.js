@@ -22,17 +22,22 @@ const studioAccess = (() => {
     const status = document.getElementById('studioControl');
     const action = document.getElementById('studioControlAction');
     if (!status || !action) return;
+    const hasControl = ownsControl();
     const requiresLocalAuthorization = control.local_authorization_required !== false;
     status.textContent = !online ? '控制台未连接' : !remote && !control.available ? '现场控制' :
-      ownsControl() ? (control.motion_enabled ? '远程控制中' : '远程控制中 · 运动未启用') :
+      hasControl ? (control.motion_enabled ? '远程控制中' : '远程控制中 · 运动未启用') :
       control.owner ? '远程已占用' : remote ? (control.enabled ? '只读 · 可申请控制' : '只读 · 等待现场授权') :
       !requiresLocalAuthorization ? '现场控制 · 管理员可申请远程控制' :
       control.enabled ? '现场控制 · 远程已开放' : '现场控制 · 远程已关闭';
+    status.dataset.tone = !online ? 'neutral' : hasControl ? 'active' :
+      control.owner ? 'busy' : remote && control.enabled ? 'ready' : 'neutral';
     action.hidden = !remote && (!control.available || !requiresLocalAuthorization);
-    action.disabled = !online || (remote && (!control.enabled || (control.owner && !ownsControl())));
-    action.textContent = remote ? (ownsControl() ? '交回控制权' : '取得控制权') :
+    action.disabled = !online || (remote && (!control.enabled || (control.owner && !hasControl)));
+    action.textContent = remote ? (hasControl ? '交回控制权' : '取得控制权') :
       control.enabled ? '收回远程控制' : '开放远程控制 8 小时';
-    document.getElementById('studioVehicle').textContent = [name, serial].filter(Boolean).join(' · ');
+    const vehicle = document.getElementById('studioVehicle');
+    vehicle.textContent = [name, serial].filter(Boolean).join(' · ');
+    vehicle.title = vehicle.textContent;
   }
 
   function init() {

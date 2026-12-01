@@ -666,6 +666,22 @@ button text {
   flex: 0 0 auto;
 }
 
+.ux-sidebar-brand-mark,
+.ux-sidebar-profile-mark {
+  display: grid;
+  place-items: center;
+}
+
+.ux-sidebar-brand-mark {
+  background: #096a74;
+  color: #fff;
+}
+
+.ux-sidebar-profile-mark {
+  background: #e8f5f6;
+  color: #096a74;
+}
+
 .ux-sidebar-name,
 .ux-sidebar-caption {
   display: block;

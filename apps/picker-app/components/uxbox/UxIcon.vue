@@ -41,6 +41,11 @@ const icons = {
     '<path d="M15 13v2"/>',
     '<path d="M9 13v2"/>'
   ],
+  car: [
+    '<path d="M5 17h14l-1-7H6zM7 10l1.5-4h7L17 10M7 17v2M17 17v2"/>',
+    '<circle cx="8" cy="14" r="1"/>',
+    '<circle cx="16" cy="14" r="1"/>'
+  ],
   battery: [
     '<rect width="16" height="10" x="2" y="7" rx="2"/>',
     '<path d="M22 11v2"/>',
