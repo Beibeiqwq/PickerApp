@@ -19,84 +19,80 @@
           </view>
         </view>
 
-        <view class="settings-grid vehicle-settings">
-          <view class="section-card">
+        <view class="settings-grid">
+          <view class="section-card base-settings">
             <view class="section-heading">
               <UxIcon name="edit" :size="34" />
               <text class="section-title">基础信息</text>
             </view>
-            <view class="section-body">
-              <view class="field">
-                <text class="field-label">车辆名称</text>
-                <input v-model="form.name" class="form-input" placeholder="请输入车辆名称" aria-label="车辆名称" />
+            <view class="section-body base-fields">
+              <view class="base-controls">
+                <view class="field">
+                  <text class="field-label">车辆名称</text>
+                  <input v-model="form.name" class="form-input" placeholder="请输入车辆名称" aria-label="车辆名称" />
+                </view>
+                <view class="setting-row">
+                  <text class="field-label">启用车辆</text>
+                  <switch :checked="form.status === 'active'" color="#0f8f99" aria-label="启用车辆" @change="form.status = $event.detail.value ? 'active' : 'disabled'" />
+                </view>
               </view>
               <view class="field">
                 <text class="field-label">全局备注</text>
                 <textarea v-model="form.remark" class="form-textarea" placeholder="记录车辆位置、用途等信息" aria-label="全局备注" />
               </view>
-              <view class="setting-row">
-                <text class="field-label">启用车辆</text>
-                <switch :checked="form.status === 'active'" color="#0f8f99" aria-label="启用车辆" @change="form.status = $event.detail.value ? 'active' : 'disabled'" />
+            </view>
+            <view class="section-actions">
+              <button class="settings-button settings-primary" :loading="savingBase" @click="saveBase">保存基础信息</button>
+            </view>
+          </view>
+
+          <view class="section-card">
+            <view class="section-heading">
+              <UxIcon name="hash" :size="34" />
+              <text class="section-title">绑定码发放</text>
+            </view>
+            <view class="section-body">
+              <text class="row-note">用户可在「我的小车」中输入绑定码绑定车辆。</text>
+              <view class="binding-value">
+                <VehicleId v-if="vehicle.bindingCode" :vehicle-id="vehicle.bindingCode" label="绑定码" />
+                <text v-else class="row-note">尚未发放绑定码</text>
               </view>
             </view>
             <view class="section-actions">
-              <button class="settings-button primary-button" :loading="savingBase" @click="saveBase">保存基础信息</button>
+              <button class="settings-button secondary-button" :loading="issuingCode" :disabled="issuingCode" @click="confirmIssueBindingCode">
+                {{ vehicle.bindingCode ? '重新发放绑定码' : '发放绑定码' }}
+              </button>
             </view>
           </view>
 
-          <view class="settings-stack">
-            <view class="section-card">
-              <view class="section-heading">
-                <UxIcon name="hash" :size="34" />
-                <text class="section-title">绑定码发放</text>
-              </view>
-              <view class="section-body">
-                <text class="row-note">用户可在「我的小车」中输入绑定码绑定车辆。</text>
-                <view class="binding-value">
-                  <VehicleId v-if="vehicle.bindingCode" :vehicle-id="vehicle.bindingCode" label="绑定码" />
-                  <text v-else class="row-note">尚未发放绑定码</text>
-                </view>
-              </view>
-              <view class="section-actions">
-                <button class="settings-button secondary-button" :loading="issuingCode" :disabled="issuingCode" @click="confirmIssueBindingCode">
-                  {{ vehicle.bindingCode ? '重新发放绑定码' : '发放绑定码' }}
-                </button>
-              </view>
-            </view>
-
-            <view class="section-card">
-              <view class="section-heading">
-                <UxIcon name="activity" :size="34" />
-                <text class="section-title">上报密钥</text>
-              </view>
-              <view class="section-body">
-                <text class="row-note">设备向服务器上报状态时使用。</text>
-                <input v-model="secret" class="form-input" password placeholder="输入新的上报密钥" aria-label="新的上报密钥" />
-              </view>
-              <view class="section-actions">
-                <button class="settings-button secondary-button" :loading="savingKey" @click="saveKey">更新密钥</button>
-              </view>
-            </view>
-          </view>
-        </view>
-
-        <view class="settings-grid finance-settings">
           <view class="section-card">
+            <view class="section-heading">
+              <UxIcon name="activity" :size="34" />
+              <text class="section-title">上报密钥</text>
+            </view>
+            <view class="section-body">
+              <text class="row-note">设备向服务器上报状态时使用。</text>
+              <input v-model="secret" class="form-input" password placeholder="输入新的上报密钥" aria-label="新的上报密钥" />
+            </view>
+            <view class="section-actions">
+              <button class="settings-button secondary-button" :loading="savingKey" @click="saveKey">更新密钥</button>
+            </view>
+          </view>
+
+          <view class="section-card billing-settings">
             <view class="section-heading">
               <UxIcon name="calendar" :size="34" />
               <text class="section-title">自动扣费</text>
             </view>
             <view class="section-body">
-              <view class="setting-row">
-                <view>
-                  <text class="field-label">启用自动扣费</text>
-                  <text class="row-note">启用后按天生成扣费记录。</text>
-                </view>
-                <switch :checked="billing.enabled" color="#0f8f99" aria-label="启用自动扣费" @change="billing.enabled = Boolean($event.detail.value)" />
-              </view>
               <view class="field">
                 <text class="field-label">每日扣费金额（元）</text>
                 <input v-model="billing.amountYuan" class="form-input" type="digit" placeholder="0.00" aria-label="每日扣费金额" />
+                <text class="row-note">启用后按天生成扣费记录。</text>
+              </view>
+              <view class="setting-row">
+                <text class="field-label">启用自动扣费</text>
+                <switch :checked="billing.enabled" color="#0f8f99" aria-label="启用自动扣费" @change="billing.enabled = Boolean($event.detail.value)" />
               </view>
             </view>
             <view class="section-actions">
@@ -104,7 +100,7 @@
             </view>
           </view>
 
-          <view class="section-card">
+          <view class="section-card deposit-settings">
             <view class="section-heading">
               <UxIcon name="wallet" :size="34" />
               <text class="section-title">押金设置</text>
@@ -132,7 +128,7 @@
             <text class="section-title">移除车辆</text>
             <text class="row-note">移除后会删除车辆绑定关系、状态数据和上报密钥。</text>
           </view>
-          <button class="settings-button danger-button" :loading="deleting" @click="removeVehicle">
+          <button class="settings-button settings-danger" :loading="deleting" @click="removeVehicle">
             <UxIcon name="trash" :size="28" /><text>移除车辆</text>
           </button>
         </view>
@@ -311,8 +307,7 @@ function depositStatusText(status) { return { paid: '已缴', unpaid: '未缴', 
   word-break: break-all;
 }
 
-.settings-grid,
-.settings-stack {
+.settings-grid {
   display: grid;
   gap: 16px;
   min-width: 0;
@@ -337,6 +332,8 @@ function depositStatusText(status) { return { paid: '已缴', unpaid: '未缴', 
 }
 
 .section-heading {
+  min-height: 52px;
+  box-sizing: border-box;
   border-bottom: 1px solid #edf1f5;
   color: #096a74;
 }
@@ -356,6 +353,12 @@ function depositStatusText(status) { return { paid: '已缴', unpaid: '未缴', 
   display: grid;
   align-content: start;
   gap: 14px;
+}
+
+.base-controls {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
 }
 
 .field {
@@ -391,7 +394,11 @@ function depositStatusText(status) { return { paid: '已缴', unpaid: '未缴', 
 }
 
 .binding-value {
+  display: flex;
+  align-items: center;
+  min-height: 42px;
   padding: 8px 12px;
+  box-sizing: border-box;
   border: 1px solid #dcebec;
   border-radius: 8px;
   background: #f2faf9;
@@ -431,6 +438,7 @@ function depositStatusText(status) { return { paid: '已缴', unpaid: '未缴', 
   justify-content: center;
   gap: 6px;
   min-height: 40px;
+  min-width: 124px;
   margin: 0;
   padding: 0 14px;
   border-radius: 8px;
@@ -443,7 +451,7 @@ function depositStatusText(status) { return { paid: '已缴', unpaid: '未缴', 
   border: 0;
 }
 
-.primary-button {
+.settings-primary {
   background: #096a74;
   color: #fff;
 }
@@ -468,7 +476,7 @@ function depositStatusText(status) { return { paid: '已缴', unpaid: '未缴', 
   margin-top: 4px;
 }
 
-.danger-button {
+.settings-danger {
   border: 1px solid #f1d6d6;
   background: #fff5f5;
   color: #b42318;
@@ -482,13 +490,27 @@ function depositStatusText(status) { return { paid: '已缴', unpaid: '未缴', 
 }
 
 @media (min-width: 960px) {
-  .vehicle-settings {
-    grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
+  .settings-grid,
+  .base-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .finance-settings {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: start;
+  .base-settings {
+    grid-column: 1 / -1;
+  }
+
+  .base-fields {
+    align-items: stretch;
+    align-content: normal;
+    column-gap: 16px;
+  }
+
+  .base-fields > .field {
+    grid-template-rows: auto 1fr;
+  }
+
+  .base-fields .form-textarea {
+    height: 100%;
   }
 
   .section-heading,
