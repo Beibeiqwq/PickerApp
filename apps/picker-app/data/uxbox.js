@@ -89,19 +89,29 @@ export function getUxSidebarGroups(isAdminUser = false) {
       {
         title: '工作台',
         items: [
-          { id: 'home', label: '管理首页', pageId: 'home_dashboard', icon: 'home' },
-          { id: 'robots', label: '小车监控', pageId: 'picker_robot_list', icon: 'bot' },
-          { id: 'message', label: '消息中心', pageId: 'picker_robot_message_center', icon: 'message' }
+          { id: 'home', label: '管理首页', pageId: 'home_dashboard', icon: 'home' }
         ]
       },
       {
-        title: '后台管理',
+        title: '用户与设备',
         items: [
           { id: 'admin_users', label: '用户管理', pageId: 'admin_users', icon: 'user' },
-          { id: 'admin_vehicles', label: '车辆管理', pageId: 'admin_vehicles', icon: 'truck' },
+          { id: 'robots', label: '小车监控', pageId: 'picker_robot_list', icon: 'bot' },
+          { id: 'admin_vehicles', label: '车辆管理', pageId: 'admin_vehicles', icon: 'truck' }
+        ]
+      },
+      {
+        title: '资金管理',
+        items: [
           { id: 'admin_deposits', label: '押金管理', pageId: 'admin_deposits', icon: 'wallet' },
           { id: 'admin_refunds', label: '退押审核', pageId: 'admin_deposit_refunds', icon: 'check' },
-          { id: 'admin_transactions', label: '流水明细', pageId: 'admin_transactions', icon: 'list' },
+          { id: 'admin_transactions', label: '流水明细', pageId: 'admin_transactions', icon: 'list' }
+        ]
+      },
+      {
+        title: '消息通知',
+        items: [
+          { id: 'message', label: '消息中心', pageId: 'picker_robot_message_center', icon: 'message' },
           { id: 'admin_announcements', label: '发布公告', pageId: 'admin_announcements', icon: 'bell' }
         ]
       },

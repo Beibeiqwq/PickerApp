@@ -16,6 +16,7 @@ import {
   getVehicleDepositState
 } from '../services/depositService.js'
 import { normalizeStatusPayload } from '../utils/statusNormalizer.js'
+import { isVehicleOnline } from '../utils/vehicleOnline.js'
 import { publishVehicleStatusSnapshots } from '../ws/statusHub.js'
 
 const router = Router()
@@ -73,7 +74,7 @@ router.get('/', asyncHandler(async (req, res) => {
   const overdueMap = await fetchOverdueByVehicle(vehicleIds, billingScopeFor(req.user))
   const depositMap = await fetchDepositStates(vehicleIds, { customerId: req.user.customer_id })
   const items = rows.map((row) => {
-    const online = isOnline(row.updated_at)
+    const online = isVehicleOnline(row.updated_at)
     const status = online ? parseStatusJson(row.status_json, { updatedAt: row.updated_at }) : null
     const billingState = normalizeBillingState(row.id, overdueMap)
     const depositState = depositMap.get(row.id) || {}
@@ -291,7 +292,7 @@ router.get('/:vehicleId/status', requireVehicleAccess, asyncHandler(async (req, 
     })
   }
 
-  if (!isOnline(rows[0].updated_at)) {
+  if (!isVehicleOnline(rows[0].updated_at)) {
     return res.json({
       data: createOfflineStatus(req.params.vehicleId, rows[0].updated_at, { ...billingState, ...depositState }, '车辆离线')
     })
@@ -389,11 +390,6 @@ function parseStatusJson(value, options = {}) {
   } catch {
     return null
   }
-}
-
-function isOnline(updatedAt) {
-  if (!updatedAt) return false
-  return Date.now() - new Date(updatedAt).getTime() < 15000
 }
 
 function normalizeWorkProgress(value) {

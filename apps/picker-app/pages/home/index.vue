@@ -1,5 +1,15 @@
 ﻿<template>
   <UxShell :title="adminMode ? '管理首页' : '首页概览'" active-tab="home" right-icon="settings" @right-click="goSettings">
+    <view v-if="adminMode" class="ux-content">
+      <AdminOverview
+        :summary="adminSummary"
+        :vehicle-stats="vehicleStats"
+        :loading="loading"
+        :failed="adminLoadFailed"
+        @refresh="loadHomeData"
+        @navigate="goPage"
+      />
+    </view>
     <view class="home-hero">
       <image class="home-hero-image" :src="UX_IMAGES.homeHero" mode="aspectFill" />
       <view class="home-hero-mask"></view>
@@ -105,6 +115,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
+import AdminOverview from '../../components/uxbox/AdminOverview.vue'
 import UxShell from '../../components/uxbox/UxShell.vue'
 import UxIcon from '../../components/uxbox/UxIcon.vue'
 import {
@@ -115,6 +126,7 @@ import {
   getUxWarehouseImage
 } from '../../data/uxbox'
 import { getCurrentUser } from '../../stores/session'
+import { fetchAdminDashboard } from '../../services/adminApi'
 import { fetchHenhouses } from '../../services/businessApi'
 import { fetchProfile } from '../../services/profileApi'
 import { fetchVehicles } from '../../services/vehicleApi'
@@ -122,6 +134,9 @@ import { fetchVehicles } from '../../services/vehicleApi'
 const balanceCents = ref(0)
 const profile = ref(getCurrentUser() || {})
 const vehicles = ref([])
+const vehicleStats = ref(null)
+const adminSummary = ref(null)
+const adminLoadFailed = ref(false)
 const henhouses = ref([])
 const loading = ref(false)
 const displayName = computed(() => profile.value?.displayName || profile.value?.username || '用户')
@@ -142,15 +157,20 @@ const quickActions = computed(() => {
 onShow(loadHomeData)
 
 async function loadHomeData() {
+  if (loading.value) return
   loading.value = true
+  adminLoadFailed.value = false
   try {
     const profileData = await fetchProfile()
     profile.value = profileData || profile.value
     balanceCents.value = Number(profileData?.balanceCents || 0)
 
     if (profileData?.role === 'admin') {
-      const vehicleData = await fetchVehicles()
-      vehicles.value = vehicleData.items || []
+      const [summaryResult, vehicleResult] = await Promise.allSettled([fetchAdminDashboard(), fetchVehicles()])
+      adminSummary.value = summaryResult.status === 'fulfilled' ? summaryResult.value : null
+      vehicleStats.value = vehicleResult.status === 'fulfilled' ? vehicleResult.value.stats : null
+      vehicles.value = vehicleResult.status === 'fulfilled' ? vehicleResult.value.items : []
+      adminLoadFailed.value = summaryResult.status === 'rejected' || vehicleResult.status === 'rejected'
       henhouses.value = []
     } else {
       const henhouseData = await fetchHenhouses()
@@ -158,6 +178,7 @@ async function loadHomeData() {
       vehicles.value = []
     }
   } catch (error) {
+    if (adminMode.value) adminLoadFailed.value = true
     uni.showToast({ title: error.message || '加载失败', icon: 'none' })
   } finally {
     loading.value = false

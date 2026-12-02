@@ -21,6 +21,10 @@ export async function fetchAdminUsers(keyword = '') {
   return data.items || []
 }
 
+export function fetchAdminDashboard() {
+  return request({ url: '/api/admin/dashboard', method: 'GET' })
+}
+
 export async function fetchAdminTransactions({ limit, offset, q } = {}) {
   const data = await request({
     url: withParams('/api/admin/transactions', { limit, offset, q }),

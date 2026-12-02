@@ -1,5 +1,5 @@
 <template>
-  <view class="ux-sidebar" :class="{ 'ux-sidebar-collapsed': collapsed }">
+  <view class="ux-sidebar" :class="{ 'ux-sidebar-collapsed': collapsed, 'ux-sidebar-in-drawer': drawer }">
     <view class="ux-sidebar-brand">
       <view v-if="!collapsed && viewport.isH5" class="ux-sidebar-avatar ux-sidebar-brand-mark" aria-hidden="true">
         <UxIcon name="car" :size="48" />
@@ -9,8 +9,8 @@
         <text class="ux-sidebar-name">智捡管家</text>
         <text class="ux-sidebar-caption">{{ terminalLabel }}</text>
       </view>
-      <button class="ux-sidebar-toggle" :aria-label="collapsed ? '展开导航' : '收起导航'" @click="$emit('toggle')">
-        <UxIcon :name="collapsed ? 'chevron-right' : 'chevron-left'" :size="32" />
+      <button class="ux-sidebar-toggle" :aria-label="drawer ? '关闭导航' : collapsed ? '展开导航' : '收起导航'" @click="$emit('toggle')">
+        <UxIcon :name="drawer ? 'close' : collapsed ? 'chevron-right' : 'chevron-left'" :size="32" />
       </button>
     </view>
 
@@ -22,6 +22,7 @@
           :key="item.id"
           class="ux-sidebar-link"
           :class="{ 'ux-sidebar-link-active': isCurrent(item) }"
+          :aria-current="isCurrent(item) ? 'page' : undefined"
           @click="go(item.pageId)"
         >
           <UxIcon :name="item.icon" :size="34" />
@@ -56,10 +57,11 @@ import UxIcon from './UxIcon.vue'
 const props = defineProps({
   user: { type: Object, required: true },
   collapsed: Boolean,
+  drawer: Boolean,
   currentRoute: { type: String, default: '' },
   terminalLabel: { type: String, default: '' }
 })
-defineEmits(['toggle'])
+const emit = defineEmits(['toggle', 'select'])
 
 const admin = computed(() => props.user.role === 'admin')
 const groups = computed(() => getUxSidebarGroups(admin.value))
@@ -90,6 +92,7 @@ function isCurrent(item) {
 
 function go(pageId) {
   const url = getUxRoute(pageId)
+  emit('select')
   if ('/' + props.currentRoute !== url) uni.reLaunch({ url })
 }
 
@@ -109,3 +112,11 @@ function signOut() {
   })
 }
 </script>
+
+<style scoped>
+.ux-sidebar-in-drawer {
+  height: 100%;
+  max-width: 84vw;
+  padding-left: max(12px, var(--ux-safe-left, 0px));
+}
+</style>

@@ -5,6 +5,7 @@ import { newId } from '../utils/ids.js'
 import { createPasswordHash } from '../utils/password.js'
 import { asyncHandler } from '../utils/asyncHandler.js'
 import { httpError } from '../utils/httpError.js'
+import { isVehicleOnline } from '../utils/vehicleOnline.js'
 import {
   buildNextBillingInfo,
   buildBillingSource,
@@ -360,6 +361,24 @@ router.put('/faults/:faultId/status', asyncHandler(async (req, res) => {
   })
 }))
 
+router.get('/dashboard', asyncHandler(async (req, res) => {
+  const customerId = req.user.customer_id
+  const [summary] = await query(
+    `SELECT
+       (SELECT COUNT(*) FROM users WHERE customer_id = ? AND status = 'active') AS active_user_count,
+       (SELECT COALESCE(SUM(amount_cents), 0) FROM account_transactions
+        WHERE customer_id = ? AND type = 'recharge') AS total_recharge_cents,
+       (SELECT COUNT(*) FROM deposit_refund_requests
+        WHERE customer_id = ? AND status = 'pending') AS pending_refund_count`,
+    [customerId, customerId, customerId]
+  )
+  res.json({
+    activeUserCount: Number(summary.active_user_count),
+    totalRechargeCents: Number(summary.total_recharge_cents),
+    pendingRefundCount: Number(summary.pending_refund_count)
+  })
+}))
+
 router.get('/users', asyncHandler(async (req, res) => {
   const keyword = String(req.query.q || '').trim()
   const params = [req.user.customer_id]
@@ -377,9 +396,12 @@ router.get('/users', asyncHandler(async (req, res) => {
 
   const rows = await query(
     `SELECT u.id, u.username, u.role, u.display_name, u.status, u.balance_cents, u.created_at,
+            u.phone, u.avatar_url,
+            (SELECT COALESCE(SUM(t.amount_cents), 0) FROM account_transactions t
+             WHERE t.customer_id = u.customer_id AND t.user_id = u.id AND t.type = 'recharge') AS total_recharge_cents,
             COALESCE(overdue.overdue_count, 0) AS overdue_count,
             COALESCE(overdue.overdue_cents, 0) AS overdue_cents,
-            COUNT(uv.vehicle_id) AS vehicle_count,
+            COUNT(v.id) AS vehicle_count,
             COALESCE(
               JSON_ARRAYAGG(
                 CASE
@@ -388,6 +410,8 @@ router.get('/users', asyncHandler(async (req, res) => {
                     'id', v.id,
                     'name', v.name,
                     'sn', v.sn,
+                    'status', v.status,
+                    'statusUpdatedAt', s.updated_at,
                     'bindingStartedAt', uv.created_at,
                     'leaseExpiresAt', uv.lease_expires_at,
                     'billingMode', 'day',
@@ -403,6 +427,7 @@ router.get('/users', asyncHandler(async (req, res) => {
      FROM users u
      LEFT JOIN user_vehicles uv ON uv.user_id = u.id
      LEFT JOIN vehicles v ON v.id = uv.vehicle_id AND v.customer_id = u.customer_id
+     LEFT JOIN vehicle_status_latest s ON s.vehicle_id = v.id
      LEFT JOIN vehicle_billing_settings b ON b.vehicle_id = v.id
      LEFT JOIN (
        SELECT vehicle_id, mode, MAX(period_key) AS last_period_key
@@ -417,13 +442,15 @@ router.get('/users', asyncHandler(async (req, res) => {
      ) overdue ON overdue.customer_id = u.customer_id AND overdue.user_id = u.id
      WHERE u.customer_id = ? AND u.status = 'active'${filterSql}
      GROUP BY u.id
-     ORDER BY u.created_at DESC`,
+     ORDER BY u.created_at DESC, u.id DESC`,
     params
   )
+  const now = Date.now()
   res.json({
-    items: rows.map((row) => {
-      const vehicles = parseJsonArray(row.vehicles).filter(Boolean).map((vehicle) => ({
+    items: rows.map(({ phone, ...row }) => {
+      const vehicles = parseJsonArray(row.vehicles).filter(Boolean).map(({ status, statusUpdatedAt, ...vehicle }) => ({
         ...vehicle,
+        online: status === 'active' && isVehicleOnline(statusUpdatedAt, now),
         billingMode: 'day',
         billingAmountCents: vehicle.billingAmountCents ?? 0,
         ...buildNextBillingInfo({
@@ -431,8 +458,13 @@ router.get('/users', asyncHandler(async (req, res) => {
           balanceCents: row.balance_cents
         })
       }))
+      const onlineVehicleCount = vehicles.filter((vehicle) => vehicle.online).length
       return {
         ...row,
+        phone_masked: /^\d{11}$/.test(phone) ? `${phone.slice(0, 3)}****${phone.slice(-4)}` : '',
+        total_recharge_cents: Number(row.total_recharge_cents),
+        online_vehicle_count: onlineVehicleCount,
+        offline_vehicle_count: vehicles.length - onlineVehicleCount,
         vehicles,
         vehicle_ids: vehicles.map((vehicle) => vehicle.id)
       }
