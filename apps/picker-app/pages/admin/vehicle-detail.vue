@@ -3,65 +3,139 @@
     <view class="ux-content edit-page">
       <view v-if="loading" class="state-card">正在加载车辆信息...</view>
       <template v-else-if="vehicle">
-        <view class="hero-card">
-          <view class="hero-icon"><UxIcon name="truck" :size="48" /></view>
-          <view class="hero-copy">
-            <text class="hero-title">{{ form.name || vehicle.name }}</text>
-            <text v-if="vehicle.sn" class="hero-sub">SN：{{ vehicle.sn }}</text>
-            <VehicleId :vehicle-id="vehicle.id" />
-          </view>
-          <text class="status-chip" :class="vehicle.status === 'active' ? 'active' : 'disabled'">{{ vehicle.status === 'active' ? '启用中' : '已禁用' }}</text>
-        </view>
-
-        <view class="ux-grid-two">
-          <view class="section-card">
-            <view class="section-heading"><text class="section-title">绑定码发放</text></view>
-            <text class="row-note">将绑定码复制发给用户，用户可在「我的小车」中绑定车辆。</text>
-            <VehicleId v-if="vehicle.bindingCode" :vehicle-id="vehicle.bindingCode" label="绑定码" />
-            <text v-else class="field-label">尚未发放绑定码</text>
-            <button class="secondary-button" :loading="issuingCode" :disabled="issuingCode" @click="confirmIssueBindingCode">
-              {{ vehicle.bindingCode ? '重新发放绑定码' : '发放绑定码' }}
-            </button>
-          </view>
-
-          <view class="section-card">
-            <view class="section-heading"><text class="section-title">基础信息</text><text class="section-note">车辆名称和备注</text></view>
-            <text class="field-label">车辆名称</text>
-            <input v-model="form.name" class="form-input" placeholder="请输入车辆名称" />
-            <text class="field-label">车辆 SN</text>
-            <input :value="vehicle.sn" class="form-input disabled-input" disabled />
-            <text class="field-label">全局备注</text>
-            <textarea v-model="form.remark" class="form-textarea" placeholder="记录车辆位置、用途等信息" />
-            <view class="status-row"><text class="field-label">车辆状态</text><switch :checked="form.status === 'active'" color="#0f8f99" @change="form.status = $event.detail.value ? 'active' : 'disabled'" /></view>
-            <button class="primary-button" :loading="savingBase" @click="saveBase"><UxIcon name="check" :size="28" /><text>保存基础信息</text></button>
-          </view>
-
-          <view class="section-card">
-            <view class="section-heading"><text class="section-title">自动扣费</text><text class="section-note">按天生成扣费记录</text></view>
-            <view class="switch-row"><view><text class="row-title">启用自动扣费</text><text class="row-note">停用后不会生成新的扣费记录</text></view><switch :checked="billing.enabled" color="#0f8f99" @change="billing.enabled = Boolean($event.detail.value)" /></view>
-            <text class="field-label">每日扣费金额（元）</text>
-            <input v-model="billing.amountYuan" class="form-input" type="digit" placeholder="0.00" />
-            <button class="secondary-button" :loading="savingBilling" @click="saveBilling">保存扣费设置</button>
-          </view>
-
-          <view class="section-card">
-            <view class="section-heading"><text class="section-title">押金设置</text><text class="section-note">0 元表示无需押金</text></view>
-            <view class="deposit-state"><text>当前状态</text><text class="deposit-value">{{ depositStatusText(vehicle.deposit_status) }}</text></view>
-            <text class="field-label">押金金额（元）</text>
-            <input v-model="deposit.amountYuan" class="form-input" type="digit" placeholder="0.00" />
-            <text class="field-label">押金备注</text>
-            <textarea v-model="deposit.remark" class="form-textarea" placeholder="押金说明" />
-            <button class="secondary-button" :loading="savingDeposit" @click="saveDeposit">保存押金设置</button>
-          </view>
-
-          <view class="section-card security-card">
-            <view class="section-heading"><text class="section-title">上报密钥</text><text class="section-note">设备向服务器上报状态时使用</text></view>
-            <input v-model="secret" class="form-input" password placeholder="输入新的上报密钥" />
-            <button class="secondary-button" :loading="savingKey" @click="saveKey">更新密钥</button>
+        <view class="vehicle-summary">
+          <view class="summary-icon"><UxIcon name="truck" :size="44" /></view>
+          <view class="summary-main">
+            <view class="summary-heading">
+              <text class="vehicle-title">{{ form.name || vehicle.name }}</text>
+              <text class="status-chip" :class="vehicle.status === 'active' ? 'active' : 'disabled'">
+                {{ vehicle.status === 'active' ? '启用中' : '已禁用' }}
+              </text>
+            </view>
+            <view class="summary-identifiers">
+              <text v-if="vehicle.sn" class="vehicle-sn">SN：{{ vehicle.sn }}</text>
+              <VehicleId :vehicle-id="vehicle.id" />
+            </view>
           </view>
         </view>
 
-        <button class="danger-button" :loading="deleting" @click="removeVehicle"><UxIcon name="trash" :size="28" /><text>移除车辆</text></button>
+        <view class="settings-grid vehicle-settings">
+          <view class="section-card">
+            <view class="section-heading">
+              <UxIcon name="edit" :size="34" />
+              <text class="section-title">基础信息</text>
+            </view>
+            <view class="section-body">
+              <view class="field">
+                <text class="field-label">车辆名称</text>
+                <input v-model="form.name" class="form-input" placeholder="请输入车辆名称" aria-label="车辆名称" />
+              </view>
+              <view class="field">
+                <text class="field-label">全局备注</text>
+                <textarea v-model="form.remark" class="form-textarea" placeholder="记录车辆位置、用途等信息" aria-label="全局备注" />
+              </view>
+              <view class="setting-row">
+                <text class="field-label">启用车辆</text>
+                <switch :checked="form.status === 'active'" color="#0f8f99" aria-label="启用车辆" @change="form.status = $event.detail.value ? 'active' : 'disabled'" />
+              </view>
+            </view>
+            <view class="section-actions">
+              <button class="settings-button primary-button" :loading="savingBase" @click="saveBase">保存基础信息</button>
+            </view>
+          </view>
+
+          <view class="settings-stack">
+            <view class="section-card">
+              <view class="section-heading">
+                <UxIcon name="hash" :size="34" />
+                <text class="section-title">绑定码发放</text>
+              </view>
+              <view class="section-body">
+                <text class="row-note">用户可在「我的小车」中输入绑定码绑定车辆。</text>
+                <view class="binding-value">
+                  <VehicleId v-if="vehicle.bindingCode" :vehicle-id="vehicle.bindingCode" label="绑定码" />
+                  <text v-else class="row-note">尚未发放绑定码</text>
+                </view>
+              </view>
+              <view class="section-actions">
+                <button class="settings-button secondary-button" :loading="issuingCode" :disabled="issuingCode" @click="confirmIssueBindingCode">
+                  {{ vehicle.bindingCode ? '重新发放绑定码' : '发放绑定码' }}
+                </button>
+              </view>
+            </view>
+
+            <view class="section-card">
+              <view class="section-heading">
+                <UxIcon name="activity" :size="34" />
+                <text class="section-title">上报密钥</text>
+              </view>
+              <view class="section-body">
+                <text class="row-note">设备向服务器上报状态时使用。</text>
+                <input v-model="secret" class="form-input" password placeholder="输入新的上报密钥" aria-label="新的上报密钥" />
+              </view>
+              <view class="section-actions">
+                <button class="settings-button secondary-button" :loading="savingKey" @click="saveKey">更新密钥</button>
+              </view>
+            </view>
+          </view>
+        </view>
+
+        <view class="settings-grid finance-settings">
+          <view class="section-card">
+            <view class="section-heading">
+              <UxIcon name="calendar" :size="34" />
+              <text class="section-title">自动扣费</text>
+            </view>
+            <view class="section-body">
+              <view class="setting-row">
+                <view>
+                  <text class="field-label">启用自动扣费</text>
+                  <text class="row-note">启用后按天生成扣费记录。</text>
+                </view>
+                <switch :checked="billing.enabled" color="#0f8f99" aria-label="启用自动扣费" @change="billing.enabled = Boolean($event.detail.value)" />
+              </view>
+              <view class="field">
+                <text class="field-label">每日扣费金额（元）</text>
+                <input v-model="billing.amountYuan" class="form-input" type="digit" placeholder="0.00" aria-label="每日扣费金额" />
+              </view>
+            </view>
+            <view class="section-actions">
+              <button class="settings-button secondary-button" :loading="savingBilling" @click="saveBilling">保存扣费设置</button>
+            </view>
+          </view>
+
+          <view class="section-card">
+            <view class="section-heading">
+              <UxIcon name="wallet" :size="34" />
+              <text class="section-title">押金设置</text>
+              <text class="status-chip deposit-chip">{{ depositStatusText(vehicle.deposit_status) }}</text>
+            </view>
+            <view class="section-body">
+              <view class="field">
+                <text class="field-label">押金金额（元）</text>
+                <input v-model="deposit.amountYuan" class="form-input" type="digit" placeholder="0.00" aria-label="押金金额" />
+                <text class="row-note">0 元表示无需押金。</text>
+              </view>
+              <view class="field">
+                <text class="field-label">押金备注</text>
+                <textarea v-model="deposit.remark" class="form-textarea" placeholder="押金说明" aria-label="押金备注" />
+              </view>
+            </view>
+            <view class="section-actions">
+              <button class="settings-button secondary-button" :loading="savingDeposit" @click="saveDeposit">保存押金设置</button>
+            </view>
+          </view>
+        </view>
+
+        <view class="remove-card">
+          <view>
+            <text class="section-title">移除车辆</text>
+            <text class="row-note">移除后会删除车辆绑定关系、状态数据和上报密钥。</text>
+          </view>
+          <button class="settings-button danger-button" :loading="deleting" @click="removeVehicle">
+            <UxIcon name="trash" :size="28" /><text>移除车辆</text>
+          </button>
+        </view>
       </template>
       <view v-else class="state-card">未找到车辆信息</view>
     </view>
@@ -154,6 +228,281 @@ function yuanToCents(value) { const number = Number(value); return Number.isFini
 function depositStatusText(status) { return { paid: '已缴', unpaid: '未缴', refunded: '已退', waived: '无需押金' }[status] || '未配置' }
 </script>
 
-<style>
-.edit-page { padding: 24rpx; }.hero-card, .section-card, .state-card { margin-bottom: 18rpx; padding: 24rpx; border: 1rpx solid #dfe8ef; border-radius: 20rpx; background: #fff; box-shadow: 0 8rpx 24rpx rgba(25,54,79,.05); box-sizing: border-box; }.hero-card { display: flex; align-items: center; gap: 16rpx; background: linear-gradient(135deg,#effbfb,#fff); }.hero-icon { width: 88rpx; height: 88rpx; border-radius: 22rpx; display: flex; align-items: center; justify-content: center; background: #d9f4f2; color: #0f8f99; }.hero-copy { flex: 1; min-width: 0; }.hero-title { display: block; color: #172033; font-size: 34rpx; font-weight: 900; }.hero-sub { display: block; margin-top: 7rpx; color: #7b8798; font-size: 21rpx; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }.status-chip { padding: 8rpx 12rpx; border-radius: 999rpx; font-size: 20rpx; font-weight: 800; }.status-chip.active { background: #dcfce7; color: #15803d; }.status-chip.disabled { background: #f1f5f9; color: #64748b; }.section-heading { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 18rpx; }.section-title { color: #172033; font-size: 29rpx; font-weight: 900; }.section-note { color: #8b96a6; font-size: 21rpx; }.field-label { display: block; margin-top: 14rpx; color: #526174; font-size: 22rpx; }.form-input, .form-textarea { width: 100%; margin-top: 8rpx; padding: 0 18rpx; border: 1rpx solid #dce5ed; border-radius: 14rpx; background: #f8fafc; color: #172033; font-size: 25rpx; box-sizing: border-box; }.form-input { height: 76rpx; line-height: 76rpx; }.form-textarea { min-height: 130rpx; padding-top: 16rpx; line-height: 1.5; }.disabled-input { color: #8b96a6; }.status-row, .switch-row, .deposit-state { display: flex; align-items: center; justify-content: space-between; gap: 16rpx; }.status-row { margin-top: 16rpx; padding-top: 16rpx; border-top: 1rpx solid #edf1f5; }.status-row .field-label { margin-top: 0; }.switch-row { padding: 16rpx 0; }.row-title, .row-note { display: block; }.row-title { color: #344054; font-size: 25rpx; font-weight: 800; }.row-note { margin-top: 5rpx; color: #8b96a6; font-size: 21rpx; }.deposit-state { margin: 4rpx 0 12rpx; color: #8b96a6; font-size: 22rpx; }.deposit-value { color: #0f8f99; font-weight: 800; }.primary-button, .secondary-button, .danger-button { height: 76rpx; margin: 20rpx 0 0; display: flex; align-items: center; justify-content: center; gap: 8rpx; border-radius: 16rpx; font-size: 25rpx; font-weight: 800; }.primary-button { background: #0f8f99; color: #fff; }.secondary-button { width: 100%; background: #e8f7f6; color: #0f747b; }.danger-button { width: calc(100% - 48rpx); margin: 0 24rpx 28rpx; background: #fff1f2; color: #c62828; }.state-card { min-height: 180rpx; display: flex; align-items: center; justify-content: center; color: #8b96a6; font-size: 25rpx; }
+<style scoped>
+.edit-page {
+  display: grid;
+  gap: 16px;
+}
+
+.vehicle-summary,
+.section-card,
+.remove-card,
+.state-card {
+  min-width: 0;
+  border: 1px solid #dfe8ef;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 4px 14px rgba(25, 54, 79, .04);
+  box-sizing: border-box;
+}
+
+.vehicle-summary {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 18px;
+  background: linear-gradient(110deg, #edf9f9, #fff 65%);
+}
+
+.summary-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: #d9f1f1;
+  color: #096a74;
+}
+
+.summary-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.summary-heading,
+.summary-identifiers {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+
+.vehicle-title {
+  color: #172033;
+  font-size: 23px;
+  font-weight: 800;
+  line-height: 1.3;
+  word-break: break-word;
+}
+
+.status-chip {
+  flex-shrink: 0;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.status-chip.active {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.summary-identifiers {
+  margin-top: 8px;
+  row-gap: 2px;
+}
+
+.vehicle-sn {
+  color: #526174;
+  font-size: 13px;
+  word-break: break-all;
+}
+
+.settings-grid,
+.settings-stack {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.section-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.section-heading,
+.section-actions,
+.section-body {
+  padding: 14px 16px;
+}
+
+.section-heading,
+.setting-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.section-heading {
+  border-bottom: 1px solid #edf1f5;
+  color: #096a74;
+}
+
+.section-title {
+  color: #172033;
+  font-size: 16px;
+  font-weight: 750;
+  line-height: 1.4;
+}
+
+.deposit-chip {
+  margin-left: auto;
+}
+
+.section-body {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.field-label {
+  color: #344054;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.row-note {
+  display: block;
+  color: #526174;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.setting-row {
+  justify-content: space-between;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid #e5edf2;
+  border-radius: 8px;
+  background: #f8fafc;
+}
+
+.setting-row switch {
+  flex-shrink: 0;
+}
+
+.binding-value {
+  padding: 8px 12px;
+  border: 1px solid #dcebec;
+  border-radius: 8px;
+  background: #f2faf9;
+}
+
+.form-input,
+.form-textarea {
+  width: 100%;
+  min-height: 42px;
+  padding: 0 12px;
+  border: 1px solid #cdd9e4;
+  border-radius: 8px;
+  background: #fff;
+  color: #172033;
+  font-size: 14px;
+  box-sizing: border-box;
+}
+
+.form-textarea {
+  height: 82px;
+  padding: 9px 12px;
+  line-height: 1.5;
+}
+
+.section-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: auto;
+  border-top: 1px solid #edf1f5;
+  background: #fafcfd;
+  border-radius: 0 0 14px 14px;
+}
+
+.settings-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  margin: 0;
+  padding: 0 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.settings-button::after {
+  border: 0;
+}
+
+.primary-button {
+  background: #096a74;
+  color: #fff;
+}
+
+.secondary-button {
+  border: 1px solid #cfe3e7;
+  background: #f0f8f8;
+  color: #096a74;
+}
+
+.remove-card {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px 16px;
+  padding: 16px;
+  border-color: #f1d6d6;
+}
+
+.remove-card .row-note {
+  margin-top: 4px;
+}
+
+.danger-button {
+  border: 1px solid #f1d6d6;
+  background: #fff5f5;
+  color: #b42318;
+}
+
+.state-card {
+  padding: 36px 16px;
+  color: #526174;
+  font-size: 14px;
+  text-align: center;
+}
+
+@media (min-width: 960px) {
+  .vehicle-settings {
+    grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
+  }
+
+  .finance-settings {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+
+  .section-heading,
+  .section-actions,
+  .section-body,
+  .remove-card {
+    padding-inline: 20px;
+  }
+}
+
+@media (max-width: 480px) {
+  .section-actions .settings-button,
+  .remove-card .settings-button {
+    width: 100%;
+  }
+}
 </style>
