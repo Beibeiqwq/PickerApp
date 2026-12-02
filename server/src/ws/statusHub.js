@@ -12,11 +12,11 @@ import {
   createDepositBlockedStatus,
   getVehicleDepositState
 } from '../services/depositService.js'
-import { normalizeStatusPayload } from '../utils/statusNormalizer.js'
+import { parseStatusJson } from '../utils/statusNormalizer.js'
+import { isVehicleOnline, vehicleOnlineRemainingMs } from '../utils/vehicleOnline.js'
 
 const subscriptions = new Map()
 const HEARTBEAT_INTERVAL_MS = 30 * 1000
-const STATUS_ONLINE_WINDOW_MS = 15 * 1000
 const ACCESS_REVOKED_CLOSE_CODE = 4003
 const ACCESS_REVOKED_MESSAGE = '账号或车辆权限已变更，实时状态连接已断开'
 const BILLING_BLOCKED_REASON = '\u6b20\u8d39\u6682\u505c'
@@ -203,7 +203,9 @@ async function buildStatusPayloadForClient(vehicleId, status, ws) {
   if (ws.role !== 'admin' && depositState.depositBlocked) {
     return buildBillingStatusPayload(createDepositBlockedStatus(vehicleId, depositState), billingState)
   }
-  return buildBillingStatusPayload({ ...status, ...depositState }, billingState)
+  const onlineRemainingMs = status.connected ? vehicleOnlineRemainingMs(status.updatedAt) : 0
+  const snapshot = status.connected && !onlineRemainingMs ? createOfflineStatus(vehicleId, status.updatedAt) : status
+  return buildBillingStatusPayload({ ...snapshot, ...depositState, onlineRemainingMs }, billingState)
 }
 
 async function loadBillingStateForClient(vehicleId, ws) {
@@ -233,15 +235,9 @@ async function loadLatestVehicleStatus(vehicleId) {
   )
   const latest = rows[0]
   if (!latest) return createOfflineStatus(vehicleId, '-')
-  if (!isOnline(latest.updated_at)) return createOfflineStatus(vehicleId, latest.updated_at)
-
-  const rawStatus = parseStatusJson(latest.status_json)
-  if (!rawStatus) return createOfflineStatus(vehicleId, latest.updated_at)
-  return normalizeStatusPayload(rawStatus, {
-    vehicleId,
-    connected: true,
-    updatedAt: latest.updated_at
-  })
+  if (!isVehicleOnline(latest.updated_at)) return createOfflineStatus(vehicleId, latest.updated_at)
+  return parseStatusJson(latest.status_json, { vehicleId, updatedAt: latest.updated_at }) ||
+    createOfflineStatus(vehicleId, latest.updated_at)
 }
 
 function createOfflineStatus(vehicleId, updatedAt) {
@@ -251,21 +247,6 @@ function createOfflineStatus(vehicleId, updatedAt) {
     updatedAt,
     overall: { level: 'UNKNOWN', text: '\u8f66\u8f86\u79bb\u7ebf' }
   }
-}
-
-function parseStatusJson(value) {
-  if (!value) return null
-  if (typeof value === 'object') return value
-  try {
-    return JSON.parse(value)
-  } catch {
-    return null
-  }
-}
-
-function isOnline(updatedAt) {
-  if (!updatedAt) return false
-  return Date.now() - new Date(updatedAt).getTime() < STATUS_ONLINE_WINDOW_MS
 }
 
 function defaultBillingMessage(billingBlocked, overdueCents) {

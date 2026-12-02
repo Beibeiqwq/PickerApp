@@ -284,7 +284,7 @@ const statusClass = computed(() => {
   const level = String(status.value.overall?.level || displayVehicle.value.overallLevel || '').toUpperCase()
   if (level === 'ERROR') return 'danger'
   if (level === 'WARN') return 'warn'
-  if (displayVehicle.value.online || status.value.connected) return 'ok'
+  if (hasStatus.value ? status.value.connected : displayVehicle.value.online) return 'ok'
   return 'unknown'
 })
 const depositStatusText = computed(() => {

@@ -1,153 +1,186 @@
 <template>
-  <UxShell title="车辆管理" active-tab="profile" show-back>
-    <view class="ux-content admin-page">
-      <view class="page-heading">
-        <view>
-          <text class="eyebrow">FLEET CONTROL</text>
-          <text class="page-title">车辆管理</text>
-          <text class="page-subtitle">集中维护当前客户下的全部小车</text>
-        </view>
-        <button class="refresh-button" @click="loadVehicles">
-          <UxIcon name="refresh" :size="28" />
+  <UxShell title="车辆管理" active-tab="henhouse" show-back>
+    <view class="ux-content fleet">
+      <view class="fleet-summary">
+        <button
+          v-for="metric in metrics"
+          :key="metric.id"
+          class="fleet-metric"
+          :class="[metric.id, { selected: activeFilter === metric.id }]"
+          :aria-pressed="activeFilter === metric.id"
+          @click="activeFilter = metric.id"
+        >
+          <text class="fleet-metric-label">{{ metric.label }}</text>
+          <text class="fleet-metric-value">{{ loaded ? stats[metric.id] : '—' }}</text>
         </button>
       </view>
 
-      <view class="summary-grid">
-        <view class="summary-card">
-          <text class="summary-label">车辆总数</text>
-          <text class="summary-value">{{ vehicles.length }}</text>
-          <text class="summary-note">当前客户</text>
-        </view>
-        <view class="summary-card online">
-          <text class="summary-label">在线</text>
-          <text class="summary-value">{{ onlineCount }}</text>
-          <text class="summary-note">实时连接</text>
-        </view>
-        <view class="summary-card warning">
-          <text class="summary-label">需关注</text>
-          <text class="summary-value">{{ attentionCount }}</text>
-          <text class="summary-note">告警或故障</text>
-        </view>
-      </view>
-
-      <view class="toolbar-card">
-        <view class="search-box">
-          <UxIcon name="search" :size="28" />
-          <input
-            v-model="searchKeyword"
-            class="search-input"
-            confirm-type="search"
-            placeholder="搜索名称、SN、车辆 ID 或备注"
-            @confirm="loadVehicles"
-          />
-          <text v-if="searchKeyword" class="clear-search" @click="resetSearch">清除</text>
-        </view>
-        <button class="add-button" @click="showCreate = !showCreate">
-          <UxIcon name="plus" :size="28" />
-          <text>新增车辆</text>
-        </button>
-      </view>
-
-      <view v-if="showCreate" class="create-card">
-        <view class="section-heading">
-          <view>
-            <text class="section-title">新增车辆</text>
-            <text class="section-note">录入后可继续配置扣费、押金和上报密钥</text>
+      <view class="fleet-panel">
+        <view class="fleet-toolbar">
+          <view class="fleet-search">
+            <UxIcon name="search" :size="26" />
+            <input v-model="keyword" placeholder="搜索名称、SN、车辆 ID 或备注" aria-label="搜索车辆" />
+            <button v-if="keyword" class="fleet-clear" aria-label="清除搜索" @click="keyword = ''">清除</button>
           </view>
-          <text class="close-link" @click="showCreate = false">收起</text>
+          <view class="fleet-actions">
+            <button class="fleet-button" :disabled="loading" @click="loadVehicles">刷新</button>
+            <button class="fleet-button" @click="bindVehicle">绑定车辆</button>
+            <button class="fleet-button primary" :aria-expanded="showCreate" @click="showCreate = !showCreate">
+              {{ showCreate ? '收起表单' : '新增车辆' }}
+            </button>
+          </view>
         </view>
-        <view class="form-grid">
-          <input v-model="form.name" class="form-input" placeholder="车辆名称 *" />
-          <input v-model="form.sn" class="form-input" placeholder="车辆 SN *" />
+
+        <view v-if="showCreate" class="fleet-form">
+          <text class="fleet-form-title">新增车辆</text>
+          <view class="fleet-form-fields">
+            <input v-model="form.name" class="fleet-input" placeholder="车辆名称 *" aria-label="车辆名称" />
+            <input v-model="form.sn" class="fleet-input" placeholder="车辆 SN *" aria-label="车辆 SN" />
+            <input v-model="form.remark" class="fleet-input" placeholder="备注（可选）" aria-label="车辆备注" />
+          </view>
+          <button class="fleet-button primary" :loading="saving" :disabled="saving" @click="handleCreate">创建车辆</button>
         </view>
-        <input v-model="form.remark" class="form-input" placeholder="备注（可选）" />
-        <button class="primary-button" :loading="saving" @click="handleCreate">
-          <UxIcon name="check" :size="28" />
-          <text>创建车辆</text>
-        </button>
-      </view>
 
-      <view v-if="loading" class="empty-card">正在加载车辆...</view>
-      <view v-else-if="vehicles.length === 0" class="empty-card">
-        <UxIcon name="truck" :size="42" />
-        <text>暂无车辆</text>
-        <text class="empty-note">点击右上角“新增车辆”开始配置</text>
-      </view>
+        <view v-if="loadFailed" class="fleet-state error" role="alert">车辆加载失败，请刷新重试</view>
+        <view v-else-if="!loaded" class="fleet-state">正在加载车辆…</view>
+        <view v-else-if="!visibleVehicles.length" class="fleet-state">
+          {{ vehicles.length ? '没有符合条件的车辆' : '暂无车辆' }}
+        </view>
 
-      <view class="ux-grid-responsive">
-        <view v-for="vehicle in vehicles" :key="vehicle.id" class="vehicle-card" @click="openVehicle(vehicle)">
-          <view class="vehicle-main">
-            <view class="vehicle-avatar"><UxIcon name="truck" :size="34" /></view>
-            <view class="vehicle-copy">
-              <view class="vehicle-title-row">
-                <text class="vehicle-name">{{ vehicle.name || '未命名车辆' }}</text>
-                <text class="status-chip" :class="statusClass(vehicle)">{{ statusText(vehicle) }}</text>
+        <view v-if="visibleVehicles.length" class="fleet-scroll">
+          <view class="fleet-table" :class="{ 'is-table': wideWeb }" :role="wideWeb ? 'table' : undefined" aria-label="车辆列表">
+            <view v-if="wideWeb" class="fleet-row fleet-head" role="row">
+              <text role="columnheader">车辆 / SN</text>
+              <text role="columnheader">状态</text>
+              <text role="columnheader">电量 / 捡蛋</text>
+              <text role="columnheader">最近上报</text>
+              <text role="columnheader">押金 / 扣费</text>
+              <text class="fleet-end" role="columnheader">操作</text>
+            </view>
+            <view v-for="vehicle in visibleVehicles" :key="vehicle.id" class="fleet-row fleet-record" :role="wideWeb ? 'row' : undefined">
+              <view class="fleet-identity" :role="wideWeb ? 'cell' : undefined">
+                <text class="fleet-name">{{ vehicle.name || '未命名车辆' }}</text>
+                <text class="fleet-caption">{{ vehicle.sn || vehicle.id }}</text>
+                <text v-if="vehicle.remark && vehicle.remark !== vehicle.name" class="fleet-caption">{{ vehicle.remark }}</text>
               </view>
-              <text class="vehicle-sn">{{ vehicle.sn || '暂无 SN' }}</text>
-              <text class="vehicle-id">ID {{ vehicle.id }}</text>
+              <view class="fleet-status" :role="wideWeb ? 'cell' : undefined">
+                <text class="fleet-badge" :class="statusTone(vehicle)">{{ statusText(vehicle) }}</text>
+              </view>
+              <view :role="wideWeb ? 'cell' : undefined">
+                <text v-if="!wideWeb" class="fleet-label">电量 / 捡蛋</text>
+                <text>{{ formatPercent(vehicle.batteryPercent) }}</text>
+                <text v-if="typeof vehicle.collectedEggsToday === 'number'" class="fleet-caption">{{ vehicle.collectedEggsToday }} 个</text>
+              </view>
+              <view class="fleet-time" :role="wideWeb ? 'cell' : undefined">
+                <text v-if="!wideWeb" class="fleet-label">最近上报</text>
+                <text>{{ adminTime(vehicle.updated_at || vehicle.last_online_at) }}</text>
+              </view>
+              <view class="fleet-billing" :role="wideWeb ? 'cell' : undefined">
+                <text v-if="!wideWeb" class="fleet-label">押金 / 扣费</text>
+                <text>{{ depositLabels[vehicle.deposit_status] || '未配置' }}</text>
+                <text class="fleet-caption">{{ billingEnabled(vehicle) ? '自动扣费已启用' : '自动扣费已停用' }}</text>
+              </view>
+              <view class="fleet-actions fleet-row-actions" :role="wideWeb ? 'cell' : undefined">
+                <button v-if="vehicle.status !== 'disabled'" class="fleet-button" @click="openStatus(vehicle)">查看状态</button>
+                <button class="fleet-button" @click="editVehicle(vehicle)">编辑设置</button>
+              </view>
             </view>
-            <UxIcon name="chevron-right" :size="34" class="arrow-icon" />
           </view>
-          <view class="vehicle-meta">
-            <view class="meta-item">
-              <text class="meta-label">最近在线</text>
-              <text class="meta-value">{{ formatTime(vehicle.last_online_at) }}</text>
-            </view>
-            <view class="meta-item">
-              <text class="meta-label">自动扣费</text>
-              <text class="meta-value" :class="billingEnabled(vehicle) ? 'success' : 'muted'">
-                {{ billingEnabled(vehicle) ? '已启用' : '已停用' }}
-              </text>
-            </view>
-            <view class="meta-item">
-              <text class="meta-label">押金</text>
-              <text class="meta-value">{{ depositStatusText(vehicle.deposit_status) }}</text>
-            </view>
-          </view>
-          <view v-if="vehicle.remark" class="vehicle-remark">{{ vehicle.remark }}</view>
+        </view>
+
+        <view v-if="loaded" class="fleet-footer">
+          <text>共 {{ visibleVehicles.length }} 台车辆</text>
+          <text v-if="averageBattery !== null">在线车辆平均电量 {{ formatPercent(averageBattery) }}</text>
         </view>
       </view>
-
     </view>
   </UxShell>
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref } from 'vue'
+import { onHide, onShow, onUnload } from '@dcloudio/uni-app'
 import UxShell from '../../components/uxbox/UxShell.vue'
 import UxIcon from '../../components/uxbox/UxIcon.vue'
+import { getUxRoute } from '../../data/uxbox'
 import { createVehicle, fetchAdminVehicles } from '../../services/adminApi'
+import { useViewport } from '../../stores/viewport'
+import { adminTime } from '../../utils/adminDisplay'
+import { adminVehicleStats, isAdminVehicleAbnormal } from '../../utils/adminVehicle'
+import { formatPercent } from '../../utils/status'
 
+const metrics = [
+  { id: 'total', label: '全部车辆' },
+  { id: 'online', label: '在线' },
+  { id: 'offline', label: '离线' },
+  { id: 'abnormal', label: '异常' }
+]
+const depositLabels = { paid: '已缴', unpaid: '未缴', refunded: '已退', waived: '无需押金' }
 const vehicles = ref([])
 const loading = ref(false)
+const loaded = ref(false)
+const loadFailed = ref(false)
 const saving = ref(false)
 const showCreate = ref(false)
-const searchKeyword = ref('')
+const keyword = ref('')
+const activeFilter = ref('total')
 const form = ref({ name: '', sn: '', remark: '' })
+const { viewport, isSplitView } = useViewport()
+const wideWeb = computed(() => viewport.isH5 && isSplitView.value)
+const stats = computed(() => adminVehicleStats(vehicles.value))
+const averageBattery = computed(() => {
+  const values = vehicles.value.filter((vehicle) => vehicle.online).map((vehicle) => vehicle.batteryPercent)
+    .filter(Number.isFinite)
+  return values.length ? values.reduce((total, value) => total + value, 0) / values.length : null
+})
+const visibleVehicles = computed(() => {
+  const query = keyword.value.trim().toLowerCase()
+  return vehicles.value.filter((vehicle) => {
+    if (activeFilter.value === 'online' && !vehicle.online) return false
+    if (activeFilter.value === 'offline' && vehicle.online) return false
+    if (activeFilter.value === 'abnormal' && !isAdminVehicleAbnormal(vehicle)) return false
+    return !query || [vehicle.name, vehicle.sn, vehicle.id, vehicle.remark]
+      .some((value) => String(value ?? '').toLowerCase().includes(query))
+  })
+})
 
-const onlineCount = computed(() => vehicles.value.filter((item) => isOnline(item)).length)
-const attentionCount = computed(() => vehicles.value.filter((item) => ['WARN', 'ERROR'].includes(String(item.overall_level || '').toUpperCase())).length)
+let refreshTimer
+let pendingLoad
 
-onMounted(loadVehicles)
+onShow(() => {
+  loadVehicles()
+  refreshTimer = setInterval(loadVehicles, 10_000)
+})
+onHide(stopRefresh)
+onUnload(stopRefresh)
 
-async function loadVehicles() {
-  loading.value = true
-  try {
-    vehicles.value = await fetchAdminVehicles(searchKeyword.value)
-  } catch (error) {
-    uni.showToast({ title: error.message || '加载失败', icon: 'none' })
-  } finally {
-    loading.value = false
-  }
+function stopRefresh() {
+  clearInterval(refreshTimer)
 }
 
-function resetSearch() {
-  searchKeyword.value = ''
-  loadVehicles()
+function loadVehicles() {
+  if (pendingLoad) return pendingLoad
+  loading.value = true
+  pendingLoad = fetchAdminVehicles().then((rows) => {
+    vehicles.value = rows
+    loaded.value = true
+    loadFailed.value = false
+  }).catch(() => {
+    loadFailed.value = true
+  }).finally(() => {
+    loading.value = false
+    pendingLoad = null
+  })
+  return pendingLoad
 }
 
 async function handleCreate() {
-  const payload = form.value
+  if (saving.value) return
+  const payload = {
+    name: form.value.name.trim(),
+    sn: form.value.sn.trim(),
+    remark: form.value.remark.trim()
+  }
   if (!payload.name || !payload.sn) {
     uni.showToast({ title: '车辆名称和 SN 必填', icon: 'none' })
     return
@@ -157,6 +190,9 @@ async function handleCreate() {
     await createVehicle(payload)
     form.value = { name: '', sn: '', remark: '' }
     showCreate.value = false
+    keyword.value = ''
+    activeFilter.value = 'total'
+    await pendingLoad
     await loadVehicles()
     uni.showToast({ title: '车辆已创建', icon: 'success' })
   } catch (error) {
@@ -166,60 +202,359 @@ async function handleCreate() {
   }
 }
 
-function openVehicle(vehicle) {
-  uni.navigateTo({ url: `/pages/admin/vehicle-detail?id=${encodeURIComponent(vehicle.id)}` })
+function openStatus(vehicle) {
+  const id = encodeURIComponent(vehicle.id)
+  const name = encodeURIComponent(vehicle.name || vehicle.sn || vehicle.id)
+  uni.navigateTo({ url: getUxRoute('picker_robot_details') + '?vehicleId=' + id + '&name=' + name })
 }
 
-function isOnline(vehicle) {
-  if (!vehicle.last_online_at) return false
-  return Date.now() - new Date(vehicle.last_online_at).getTime() < 30000
+function editVehicle(vehicle) {
+  uni.navigateTo({ url: getUxRoute('admin_vehicle_detail') + '?id=' + encodeURIComponent(vehicle.id) })
+}
+
+function bindVehicle() {
+  uni.navigateTo({ url: getUxRoute('add_picker_robot') })
 }
 
 function statusText(vehicle) {
-  if (!isOnline(vehicle)) return '离线'
-  const level = String(vehicle.overall_level || '').toUpperCase()
-  if (level === 'ERROR') return '故障'
-  if (level === 'WARN') return '告警'
+  if (vehicle.status === 'disabled') return '已禁用'
+  if (!vehicle.online) return '离线'
+  if (vehicle.overallLevel === 'ERROR') return '故障'
+  if (vehicle.overallLevel === 'WARN') return '告警'
   return '在线'
 }
 
-function statusClass(vehicle) {
-  const text = statusText(vehicle)
-  return text === '在线' ? 'online' : text === '告警' ? 'warning' : text === '故障' ? 'error' : 'offline'
+function statusTone(vehicle) {
+  if (!vehicle.online) return 'offline'
+  if (vehicle.overallLevel === 'ERROR') return 'error'
+  if (vehicle.overallLevel === 'WARN') return 'warning'
+  return 'online'
 }
 
 function billingEnabled(vehicle) {
-  return vehicle.billing_enabled === undefined || vehicle.billing_enabled === null || Number(vehicle.billing_enabled) === 1
-}
-
-function depositStatusText(status) {
-  return { paid: '已缴', unpaid: '未缴', refunded: '已退', waived: '无需押金' }[status] || '未配置'
-}
-
-function formatTime(value) {
-  if (!value) return '暂无'
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return '暂无'
-  const pad = (number) => String(number).padStart(2, '0')
-  return `${date.getMonth() + 1}/${date.getDate()} ${pad(date.getHours())}:${pad(date.getMinutes())}`
+  return vehicle.billing_enabled == null || Number(vehicle.billing_enabled) === 1
 }
 </script>
 
-<style>
-.admin-page { padding: 28rpx 24rpx 48rpx; box-sizing: border-box; }
-.page-heading, .section-heading, .toolbar-card, .vehicle-main, .vehicle-title-row, .vehicle-meta { display: flex; align-items: center; }
-.page-heading, .section-heading, .toolbar-card, .vehicle-title-row { justify-content: space-between; }
-.eyebrow { display: block; color: #0f8f99; font-size: 20rpx; font-weight: 900; letter-spacing: 2rpx; }
-.page-title { display: block; margin-top: 6rpx; color: #172033; font-size: 42rpx; font-weight: 900; }
-.page-subtitle { display: block; margin-top: 6rpx; color: #7b8798; font-size: 24rpx; }
-.refresh-button { width: 72rpx; height: 72rpx; margin: 0; border: 1rpx solid #dce5ed; border-radius: 20rpx; background: #fff; color: #0f8f99; display: flex; align-items: center; justify-content: center; }
-.summary-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14rpx; margin-top: 28rpx; }
-.summary-card { padding: 18rpx; border: 1rpx solid #dfe8ef; border-radius: 18rpx; background: #fff; box-shadow: 0 8rpx 24rpx rgba(25, 54, 79, .05); }
-.summary-card.online { background: #f0fbf7; border-color: #c8eee0; }.summary-card.warning { background: #fff9ed; border-color: #f6dfaa; }
-.summary-label, .summary-note { display: block; color: #7b8798; font-size: 21rpx; }.summary-value { display: block; margin: 6rpx 0; color: #172033; font-size: 38rpx; font-weight: 900; }.summary-note { font-size: 19rpx; }
-.toolbar-card { gap: 14rpx; margin-top: 24rpx; }.search-box { height: 76rpx; padding: 0 18rpx; flex: 1; display: flex; align-items: center; gap: 10rpx; border: 1rpx solid #dce5ed; border-radius: 18rpx; background: #fff; color: #7b8798; }.search-input { flex: 1; min-width: 0; color: #172033; font-size: 24rpx; }.clear-search, .close-link { color: #0f8f99; font-size: 22rpx; }.add-button, .primary-button { height: 76rpx; margin: 0; padding: 0 20rpx; border-radius: 18rpx; display: flex; align-items: center; justify-content: center; gap: 8rpx; background: #0f8f99; color: #fff; font-size: 24rpx; font-weight: 800; }.primary-button { width: 100%; margin-top: 18rpx; }
-.create-card, .vehicle-card, .empty-card { margin-top: 18rpx; padding: 22rpx; border: 1rpx solid #dfe8ef; border-radius: 20rpx; background: #fff; box-shadow: 0 8rpx 24rpx rgba(25, 54, 79, .05); box-sizing: border-box; }.section-title { display: block; color: #172033; font-size: 29rpx; font-weight: 900; }.section-note { display: block; margin-top: 5rpx; color: #8b96a6; font-size: 21rpx; }.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12rpx; margin-top: 18rpx; }.form-input { height: 76rpx; margin-top: 12rpx; padding: 0 18rpx; border: 1rpx solid #dce5ed; border-radius: 14rpx; background: #f8fafc; color: #172033; font-size: 24rpx; box-sizing: border-box; }.form-grid .form-input { margin-top: 0; }
-.vehicle-card { transition: transform .15s; }.vehicle-main { gap: 16rpx; }.vehicle-avatar { width: 72rpx; height: 72rpx; border-radius: 18rpx; background: #e7f8f8; color: #0f8f99; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }.vehicle-copy { flex: 1; min-width: 0; }.vehicle-title-row { gap: 12rpx; }.vehicle-name { overflow: hidden; color: #172033; font-size: 30rpx; font-weight: 900; text-overflow: ellipsis; white-space: nowrap; }.vehicle-sn { display: block; margin-top: 6rpx; color: #526174; font-size: 24rpx; }.vehicle-id { display: block; margin-top: 4rpx; color: #9aa5b3; font-size: 19rpx; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }.arrow-icon { color: #a2afbd; flex-shrink: 0; }.status-chip { flex-shrink: 0; padding: 7rpx 12rpx; border-radius: 999rpx; font-size: 20rpx; font-weight: 800; }.status-chip.online { background: #dcfce7; color: #15803d; }.status-chip.warning { background: #fef3c7; color: #a16207; }.status-chip.error { background: #fee2e2; color: #b91c1c; }.status-chip.offline { background: #eef2f6; color: #66758a; }
-.vehicle-meta { gap: 12rpx; margin-top: 20rpx; padding-top: 18rpx; border-top: 1rpx solid #edf1f5; }.meta-item { flex: 1; min-width: 0; }.meta-label, .meta-value { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }.meta-label { color: #8b96a6; font-size: 20rpx; }.meta-value { margin-top: 5rpx; color: #344054; font-size: 22rpx; font-weight: 800; }.meta-value.success { color: #16805b; }.meta-value.muted { color: #98a2b3; }.vehicle-remark { margin-top: 16rpx; padding: 12rpx 14rpx; border-radius: 12rpx; background: #f8fafc; color: #697586; font-size: 21rpx; }
-.empty-card { min-height: 190rpx; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8rpx; color: #97a3b2; font-size: 25rpx; }.empty-note { color: #b0b9c4; font-size: 21rpx; }
+<style scoped>
+.fleet {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.fleet-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.fleet-metric {
+  display: grid;
+  gap: 5px;
+  width: 100%;
+  margin: 0;
+  padding: 13px 16px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #fff;
+  text-align: left;
+  line-height: 1.3;
+}
+
+.fleet-metric.selected {
+  border-color: #479aa3;
+  background: #f1faf9;
+}
+
+.fleet-metric::after,
+.fleet-button::after,
+.fleet-clear::after {
+  border: 0;
+}
+
+.fleet-metric-label,
+.fleet-label {
+  color: #536377;
+  font-size: 13px;
+}
+
+.fleet-metric-value {
+  color: #172033;
+  font-size: 26px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+
+.fleet-metric.online .fleet-metric-value { color: #087a67; }
+.fleet-metric.abnormal .fleet-metric-value { color: #975d13; }
+
+.fleet-panel {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.fleet-toolbar,
+.fleet-search,
+.fleet-actions,
+.fleet-footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.fleet-toolbar,
+.fleet-footer {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  padding: 13px 16px;
+}
+
+.fleet-search {
+  flex: 0 1 360px;
+  min-width: 200px;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid #ccd7e3;
+  border-radius: 8px;
+  box-sizing: border-box;
+  color: #52647a;
+}
+
+.fleet-search input {
+  flex: 1;
+  min-width: 0;
+  color: #172033;
+  font-size: 13px;
+}
+
+.fleet-clear {
+  flex-shrink: 0;
+  margin: 0;
+  padding: 0 3px;
+  background: transparent;
+  color: #096a74;
+  font-size: 12px;
+  line-height: 32px;
+}
+
+.fleet-actions {
+  flex-wrap: wrap;
+}
+
+.fleet-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  margin: 0;
+  padding: 0 10px;
+  border: 1px solid #d1dde7;
+  border-radius: 8px;
+  background: #fff;
+  color: #285468;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.fleet-button.primary {
+  border-color: #096a74;
+  background: #096a74;
+  color: #fff;
+}
+
+.fleet-button[disabled] {
+  opacity: .55;
+}
+
+.fleet-form {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  margin: 0 16px 16px;
+  padding: 16px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #f8fafc;
+}
+
+.fleet-form-title,
+.fleet-name {
+  display: block;
+  color: #172033;
+  font-weight: 700;
+}
+
+.fleet-form-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  width: 100%;
+}
+
+.fleet-input {
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid #ccd7e3;
+  border-radius: 8px;
+  background: #fff;
+  color: #172033;
+  font-size: 13px;
+}
+
+.fleet-scroll {
+  overflow-x: auto;
+}
+
+.fleet-table {
+  color: #34445a;
+  font-size: 13px;
+}
+
+.fleet-table.is-table {
+  min-width: 700px;
+}
+
+.fleet-row {
+  display: grid;
+  gap: 10px;
+  box-sizing: border-box;
+}
+
+.is-table .fleet-row {
+  grid-template-columns: minmax(138px, 1.5fr) minmax(66px, .7fr) minmax(64px, .75fr)
+    minmax(126px, 1.15fr) minmax(90px, .95fr) minmax(134px, 1.05fr);
+  align-items: center;
+  padding: 10px 16px;
+}
+
+.fleet-row > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.fleet-head {
+  min-height: 40px;
+  border-top: 1px solid #e2e8f0;
+  background: #f5f8fb;
+  color: #536377;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.fleet-record {
+  min-height: 62px;
+}
+
+.fleet-record + .fleet-record {
+  border-top: 1px solid #edf1f5;
+}
+
+.is-table .fleet-record:hover {
+  background: #f8fafc;
+}
+
+.fleet-caption,
+.fleet-label {
+  display: block;
+  margin-top: 3px;
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.fleet-time,
+.fleet-footer {
+  color: #536377;
+  font-variant-numeric: tabular-nums;
+}
+
+.fleet-badge {
+  display: inline-block;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: #edf2f7;
+  color: #536377;
+  font-size: 12px;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.fleet-badge.online { background: #e8f5ef; color: #087a67; }
+.fleet-badge.warning { background: #fef4df; color: #815815; }
+.fleet-badge.error { background: #fceae8; color: #b42318; }
+
+.fleet-end {
+  text-align: right;
+}
+
+.is-table .fleet-row-actions {
+  justify-content: flex-end;
+  flex-wrap: nowrap;
+}
+
+.fleet-row-actions .fleet-button {
+  min-height: 32px;
+  padding: 0 7px;
+  font-size: 12px;
+}
+
+.fleet-table:not(.is-table) {
+  display: grid;
+  gap: 10px;
+  padding: 0 12px 12px;
+}
+
+.fleet-table:not(.is-table) .fleet-record {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 12px;
+  border: 1px solid #e6edf3;
+  border-radius: 10px;
+  background: #fcfdff;
+}
+
+.fleet-table:not(.is-table) .fleet-status {
+  justify-self: end;
+}
+
+.fleet-table:not(.is-table) .fleet-row-actions {
+  justify-content: flex-end;
+  align-self: end;
+}
+
+.fleet-footer,
+.fleet-state {
+  border-top: 1px solid #edf1f5;
+  font-size: 13px;
+}
+
+.fleet-state {
+  padding: 26px 16px;
+  color: #64748b;
+  text-align: center;
+}
+
+.fleet-state.error {
+  color: #b42318;
+}
+
+@media (max-width: 599px) {
+  .fleet-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .fleet-search {
+    flex-basis: 100%;
+  }
+
+  .fleet-form-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 </style>

@@ -68,15 +68,14 @@ export const UX_TABS = [
 
 export const UX_ADMIN_TABS = [
   { id: 'home', label: '首页', pageId: 'home_dashboard', icon: 'home' },
-  { id: 'henhouse', label: '小车', pageId: 'picker_robot_list', icon: 'bot' },
+  { id: 'henhouse', label: '小车', pageId: 'admin_vehicles', icon: 'bot' },
   { id: 'message', label: '消息', pageId: 'picker_robot_message_center', icon: 'message' },
   { id: 'profile', label: '我的', pageId: 'user_profile', icon: 'user' }
 ]
 
 export const UX_ADMIN_FUNCTIONS = [
-  { title: '小车列表', desc: '查看当前客户下全部小车', pageId: 'picker_robot_list', icon: 'bot' },
   { title: '用户管理', desc: '维护用户和小车授权', pageId: 'admin_users', icon: 'user' },
-  { title: '车辆管理', desc: '维护车辆信息、状态和扣费规则', pageId: 'admin_vehicles', icon: 'settings' },
+  { title: '车辆管理', desc: '查看车辆状态，维护车辆和扣费规则', pageId: 'admin_vehicles', icon: 'truck' },
   { title: '押金管理', desc: '集中管理车辆押金和退还审核', pageId: 'admin_deposits', icon: 'wallet' },
   { title: '流水明细', desc: '查看账户充值和扣费流水', pageId: 'admin_transactions', icon: 'list' },
   { title: '发布公告', desc: '向全部活跃账号发布消息', pageId: 'admin_announcements', icon: 'bell' },
@@ -96,7 +95,6 @@ export function getUxSidebarGroups(isAdminUser = false) {
         title: '用户与设备',
         items: [
           { id: 'admin_users', label: '用户管理', pageId: 'admin_users', icon: 'user' },
-          { id: 'robots', label: '小车监控', pageId: 'picker_robot_list', icon: 'bot' },
           { id: 'admin_vehicles', label: '车辆管理', pageId: 'admin_vehicles', icon: 'truck' }
         ]
       },

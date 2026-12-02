@@ -119,7 +119,13 @@ onLoad((options) => {
   henhouseName.value = decodeURIComponent(options.henhouseName || '')
 })
 
-onMounted(loadVehicles)
+onMounted(() => {
+  if (adminMode.value && !henhouseId.value) {
+    uni.redirectTo({ url: getUxRoute('admin_vehicles') })
+    return
+  }
+  loadVehicles()
+})
 
 async function loadVehicles() {
   loading.value = true

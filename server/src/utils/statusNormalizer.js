@@ -24,6 +24,17 @@ const OK_TEXT = '\u6b63\u5e38'
 const FAULT_TEXT = '\u6545\u969c'
 const UNKNOWN_TEXT = '\u672a\u77e5'
 
+export function parseStatusJson(value, options = {}) {
+  if (!value) return null
+  const normalizeOptions = { connected: true, ...options }
+  if (typeof value === 'object') return normalizeStatusPayload(value, normalizeOptions)
+  try {
+    return normalizeStatusPayload(JSON.parse(value), normalizeOptions)
+  } catch {
+    return null
+  }
+}
+
 export function normalizeStatusPayload(status = {}, { vehicleId, connected, updatedAt } = {}) {
   const arm = normalizeArmStatus(status.arm)
   const route = normalizeRouteStatus(status)

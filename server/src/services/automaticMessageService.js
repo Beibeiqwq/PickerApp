@@ -1,4 +1,5 @@
 import { query, withTransaction } from '../db.js'
+import { VEHICLE_ONLINE_WINDOW_MS } from '../utils/vehicleOnline.js'
 import {
   createAutomaticBoundUserMessages,
   createAutomaticUserMessage,
@@ -7,7 +8,6 @@ import {
 } from './messageService.js'
 
 const DAY_MS = 24 * 60 * 60 * 1000
-const OFFLINE_AFTER_MS = 30 * 1000
 
 export const AUTOMATIC_EVENT_TYPES = {
   vehicleOnline: 'vehicle_online',
@@ -185,7 +185,7 @@ export async function processVehicleAutomaticEvents(vehicleId, status, reportedA
 }
 
 export async function runOfflineVehicleScan(now = new Date()) {
-  const cutoff = new Date(now.getTime() - OFFLINE_AFTER_MS)
+  const cutoff = new Date(now.getTime() - VEHICLE_ONLINE_WINDOW_MS)
   const candidates = await query(
     `SELECT s.vehicle_id
      FROM vehicle_notification_states s

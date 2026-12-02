@@ -87,7 +87,12 @@ const parents = {
 }
 
 function isCurrent(item) {
-  return '/' + props.currentRoute === getUxRoute(item.pageId) || parents[props.currentRoute] === item.pageId
+  const route = '/' + props.currentRoute
+  const parent = parents[props.currentRoute]
+  if (admin.value && (route === getUxRoute('picker_robot_list') || parent === 'picker_robot_list')) {
+    return item.pageId === 'admin_vehicles'
+  }
+  return route === getUxRoute(item.pageId) || parent === item.pageId
 }
 
 function go(pageId) {

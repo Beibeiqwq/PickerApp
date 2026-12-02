@@ -5,6 +5,7 @@ import { newId } from '../utils/ids.js'
 import { createPasswordHash } from '../utils/password.js'
 import { asyncHandler } from '../utils/asyncHandler.js'
 import { httpError } from '../utils/httpError.js'
+import { parseStatusJson } from '../utils/statusNormalizer.js'
 import { isVehicleOnline } from '../utils/vehicleOnline.js'
 import {
   buildNextBillingInfo,
@@ -752,7 +753,7 @@ router.get('/vehicles', asyncHandler(async (req, res) => {
 
   const rows = await query(
     `SELECT v.id, v.name, v.sn, v.remark, v.status, v.last_online_at,
-            s.overall_level, s.updated_at,
+            s.overall_level, s.updated_at, s.status_json,
             'day' AS billing_mode, b.amount_cents AS billing_amount_cents, b.enabled AS billing_enabled,
             d.amount_cents AS deposit_amount_cents, d.paid_cents AS deposit_paid_cents,
             d.status AS deposit_status, d.remark AS deposit_remark
@@ -764,7 +765,19 @@ router.get('/vehicles', asyncHandler(async (req, res) => {
      ORDER BY v.created_at DESC`,
     params
   )
-  res.json({ items: rows })
+  const now = Date.now()
+  const items = rows.map(({ status_json: statusJson, ...row }) => {
+    const online = row.status === 'active' && isVehicleOnline(row.updated_at, now)
+    const status = online ? parseStatusJson(statusJson, { updatedAt: row.updated_at }) : null
+    return {
+      ...row,
+      online,
+      overallLevel: online ? (status?.overall?.level || row.overall_level || 'UNKNOWN') : 'UNKNOWN',
+      batteryPercent: status?.battery?.percent ?? null,
+      collectedEggsToday: status?.collectedEggsToday ?? status?.eggCount ?? status?.pickupCount ?? null
+    }
+  })
+  res.json({ items })
 }))
 
 router.post('/vehicles', asyncHandler(async (req, res) => {

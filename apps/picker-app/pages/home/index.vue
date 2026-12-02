@@ -50,7 +50,7 @@
       <template v-if="adminMode">
         <view class="ux-between section-row">
           <text class="ux-section-title">小车概览</text>
-          <text class="section-link" @click="goPage('picker_robot_list')">查看全部</text>
+          <text class="section-link" @click="goPage('admin_vehicles')">查看全部</text>
         </view>
 
         <view v-if="loading" class="empty-card">正在加载后端数据...</view>
@@ -126,10 +126,10 @@ import {
   getUxWarehouseImage
 } from '../../data/uxbox'
 import { getCurrentUser } from '../../stores/session'
-import { fetchAdminDashboard } from '../../services/adminApi'
+import { fetchAdminDashboard, fetchAdminVehicles } from '../../services/adminApi'
 import { fetchHenhouses } from '../../services/businessApi'
 import { fetchProfile } from '../../services/profileApi'
-import { fetchVehicles } from '../../services/vehicleApi'
+import { adminVehicleStats } from '../../utils/adminVehicle'
 
 const balanceCents = ref(0)
 const profile = ref(getCurrentUser() || {})
@@ -166,10 +166,11 @@ async function loadHomeData() {
     balanceCents.value = Number(profileData?.balanceCents || 0)
 
     if (profileData?.role === 'admin') {
-      const [summaryResult, vehicleResult] = await Promise.allSettled([fetchAdminDashboard(), fetchVehicles()])
+      const [summaryResult, vehicleResult] = await Promise.allSettled([fetchAdminDashboard(), fetchAdminVehicles()])
       adminSummary.value = summaryResult.status === 'fulfilled' ? summaryResult.value : null
-      vehicleStats.value = vehicleResult.status === 'fulfilled' ? vehicleResult.value.stats : null
-      vehicles.value = vehicleResult.status === 'fulfilled' ? vehicleResult.value.items : []
+      const allVehicles = vehicleResult.status === 'fulfilled' ? vehicleResult.value : null
+      vehicleStats.value = allVehicles ? adminVehicleStats(allVehicles) : null
+      vehicles.value = allVehicles?.filter((vehicle) => vehicle.status !== 'disabled') || []
       adminLoadFailed.value = summaryResult.status === 'rejected' || vehicleResult.status === 'rejected'
       henhouses.value = []
     } else {

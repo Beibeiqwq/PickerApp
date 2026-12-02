@@ -10,7 +10,7 @@
         <view class="overview-label"><UxIcon name="user" :size="30" /><text>活跃账号</text></view>
         <text class="overview-value">{{ summary ? summary.activeUserCount : '—' }}</text>
       </button>
-      <button class="overview-card" @click="$emit('navigate', 'picker_robot_list')">
+      <button class="overview-card" @click="$emit('navigate', 'admin_vehicles')">
         <view class="overview-label"><UxIcon name="truck" :size="30" /><text>车辆总数</text></view>
         <text class="overview-value">{{ vehicleStats ? vehicleStats.total : '—' }}</text>
         <view v-if="vehicleStats" class="overview-vehicle">

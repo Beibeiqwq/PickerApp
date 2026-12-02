@@ -39,7 +39,7 @@ import { getUxRoute } from '../../data/uxbox'
 
 const menuItems = [
   { title: '用户管理', desc: '新增用户、分配角色和小车权限', pageId: 'admin_users', icon: 'user' },
-  { title: '车辆管理', desc: '维护车辆信息、状态和扣费规则', pageId: 'admin_vehicles', icon: 'bot' },
+  { title: '车辆管理', desc: '查看车辆状态，维护车辆和扣费规则', pageId: 'admin_vehicles', icon: 'truck' },
   { title: '流水明细', desc: '查看当前客户下的账户交易流水', pageId: 'admin_transactions', icon: 'list' },
   { title: '押金管理', desc: '集中管理车辆押金和退还审核', pageId: 'admin_deposits', icon: 'wallet' },
   { title: '发布公告', desc: '向当前客户下全部活跃账号发布消息', pageId: 'admin_announcements', icon: 'message' }

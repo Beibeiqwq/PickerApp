@@ -6,7 +6,8 @@ import { asyncHandler } from '../utils/asyncHandler.js'
 import { httpError } from '../utils/httpError.js'
 import { newId } from '../utils/ids.js'
 import { createPasswordHash } from '../utils/password.js'
-import { normalizeStatusPayload } from '../utils/statusNormalizer.js'
+import { parseStatusJson } from '../utils/statusNormalizer.js'
+import { isVehicleOnline } from '../utils/vehicleOnline.js'
 import { formatMoney, runBillingForUser } from '../services/billingService.js'
 import { publishVehicleStatusSnapshots } from '../ws/statusHub.js'
 import { nextOrderNo, ORDER_PREFIX } from '../services/orderService.js'
@@ -836,7 +837,7 @@ function toClientHenhouse(row) {
 }
 
 function toClientHenhouseVehicle(row) {
-  const online = isOnline(row.updated_at)
+  const online = isVehicleOnline(row.updated_at)
   const status = online ? parseStatusJson(row.status_json, { updatedAt: row.updated_at }) : null
   return {
     id: row.id,
@@ -852,22 +853,6 @@ function toClientHenhouseVehicle(row) {
     lastOnlineAt: row.last_online_at,
     updatedAt: row.updated_at
   }
-}
-
-function parseStatusJson(value, options = {}) {
-  if (!value) return null
-  const normalizeOptions = { connected: true, ...options }
-  if (typeof value === 'object') return normalizeStatusPayload(value, normalizeOptions)
-  try {
-    return normalizeStatusPayload(JSON.parse(value), normalizeOptions)
-  } catch {
-    return null
-  }
-}
-
-function isOnline(updatedAt) {
-  if (!updatedAt) return false
-  return Date.now() - new Date(updatedAt).getTime() < 15000
 }
 
 function normalizeWorkProgress(value) {

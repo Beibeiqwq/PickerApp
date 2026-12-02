@@ -154,7 +154,7 @@ const user = ref(getCurrentUser())
 const remindedOverdue = ref(false)
 const admin = computed(() => isAdmin(user.value))
 const userText = computed(() => `${user.value?.displayName || user.value?.username || '-'} · ${admin.value ? '管理员' : '普通用户'}`)
-const STATUS_TIMEOUT_MS = 15000
+const STATUS_TIMEOUT_MS = 30000
 const streams = new Map()
 const offlineTimers = new Map()
 let hasLoaded = false

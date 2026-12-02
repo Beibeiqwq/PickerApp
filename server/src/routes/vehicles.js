@@ -15,8 +15,8 @@ import {
   fetchDepositStates,
   getVehicleDepositState
 } from '../services/depositService.js'
-import { normalizeStatusPayload } from '../utils/statusNormalizer.js'
-import { isVehicleOnline } from '../utils/vehicleOnline.js'
+import { parseStatusJson } from '../utils/statusNormalizer.js'
+import { isVehicleOnline, vehicleOnlineRemainingMs } from '../utils/vehicleOnline.js'
 import { publishVehicleStatusSnapshots } from '../ws/statusHub.js'
 
 const router = Router()
@@ -292,7 +292,8 @@ router.get('/:vehicleId/status', requireVehicleAccess, asyncHandler(async (req, 
     })
   }
 
-  if (!isVehicleOnline(rows[0].updated_at)) {
+  const onlineRemainingMs = vehicleOnlineRemainingMs(rows[0].updated_at)
+  if (!onlineRemainingMs) {
     return res.json({
       data: createOfflineStatus(req.params.vehicleId, rows[0].updated_at, { ...billingState, ...depositState }, '车辆离线')
     })
@@ -309,6 +310,7 @@ router.get('/:vehicleId/status', requireVehicleAccess, asyncHandler(async (req, 
       ...(latestStatus || createOfflineStatus(req.params.vehicleId, rows[0].updated_at, {}, '等待数据')),
       connected: true,
       updatedAt: rows[0].updated_at,
+      onlineRemainingMs,
       ...billingState,
       ...depositState
     }
@@ -378,17 +380,6 @@ function createOfflineStatus(vehicleId, updatedAt, billingState, text = '车辆�
       rerouted: false
     },
     ...billingState
-  }
-}
-
-function parseStatusJson(value, options = {}) {
-  if (!value) return null
-  const normalizeOptions = { connected: true, ...options }
-  if (typeof value === 'object') return normalizeStatusPayload(value, normalizeOptions)
-  try {
-    return normalizeStatusPayload(JSON.parse(value), normalizeOptions)
-  } catch {
-    return null
   }
 }
 
