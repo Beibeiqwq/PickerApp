@@ -10,6 +10,7 @@ import {
   createVehicleAlertMessages,
   fetchMessagesForUser,
   hasFaultSupportRequest,
+  markAllMessagesReadForUser,
   markMessageReadForUser
 } from '../src/services/messageService.js'
 
@@ -256,4 +257,15 @@ test('marking a message read is scoped to the current recipient', async () => {
   assert.match(call.sql, /user_id = \?/)
   assert.doesNotMatch(call.sql, /user_id IS NULL/)
   assert.deepEqual(call.params, ['message-1', 'customer-1', 'user-1'])
+})
+
+test('marking all messages read updates only unread rows for the current customer and recipient', async () => {
+  const capture = captureExecutor({ affectedRows: 28 })
+  const result = await markAllMessagesReadForUser({ customerId: 'customer-1', userId: 'user-1' }, capture.execute)
+
+  assert.equal(result.affectedRows, 28)
+  assert.equal(capture.calls.length, 1)
+  const { sql, params } = capture.calls[0]
+  assert.match(sql, /SET read_at = NOW\(\)\s+WHERE customer_id = \? AND user_id = \? AND read_at IS NULL$/)
+  assert.deepEqual(params, ['customer-1', 'user-1'])
 })

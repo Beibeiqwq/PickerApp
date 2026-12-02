@@ -28,6 +28,12 @@
           </view>
           <button class="message-button primary" @click="searchVehicle(vehicleKeyword)">搜索</button>
           <button class="message-button" :disabled="loading" @click="loadMessages()">刷新</button>
+          <button
+            class="message-button message-read-all"
+            :loading="markingAllRead"
+            :disabled="loading || markingAllRead"
+            @click="handleMarkAllRead"
+          >全部已读</button>
         </view>
 
         <view v-if="vehicleId" class="message-scope">
@@ -114,7 +120,7 @@ import UxShell from '../../components/uxbox/UxShell.vue'
 import UxIcon from '../../components/uxbox/UxIcon.vue'
 import { getUxRoute } from '../../data/uxbox'
 import { getCurrentUser } from '../../stores/session'
-import { fetchMessagePage, markMessageRead } from '../../services/businessApi'
+import { fetchMessagePage, markAllMessagesRead, markMessageRead } from '../../services/businessApi'
 import { useViewport } from '../../stores/viewport'
 
 const PAGE_SIZE = 20
@@ -130,6 +136,7 @@ const categoryLabels = Object.fromEntries(categories.map(({ type, label }) => [t
 const messages = ref([])
 const loading = ref(false)
 const loadingMore = ref(false)
+const markingAllRead = ref(false)
 const failed = ref(false)
 const nextCursor = ref('')
 const vehicleId = ref('')
@@ -200,6 +207,25 @@ function searchVehicle(value) {
 function clearVehicleScope() {
   vehicleId.value = ''
   reloadFilteredMessages()
+}
+
+async function handleMarkAllRead() {
+  if (loading.value || markingAllRead.value) return
+  markingAllRead.value = true
+  const version = requestVersion
+  try {
+    const { updatedCount } = await markAllMessagesRead()
+    if (version === requestVersion) {
+      for (const item of messages.value) item.read = true
+    } else {
+      await loadMessages()
+    }
+    uni.showToast({ title: updatedCount ? '全部消息已读' : '暂无未读消息', icon: 'none' })
+  } catch (error) {
+    uni.showToast({ title: error.message || '标为全部已读失败', icon: 'none' })
+  } finally {
+    markingAllRead.value = false
+  }
 }
 
 async function openMessage(item) {
@@ -422,6 +448,10 @@ function formatTime(value) {
 
 .message-button[disabled] {
   opacity: .55;
+}
+
+.message-read-all {
+  margin-left: auto;
 }
 
 .message-tabs {

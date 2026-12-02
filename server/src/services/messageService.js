@@ -262,3 +262,12 @@ export async function markMessageReadForUser(messageId, user, execute = query) {
     [messageId, user.customerId, user.userId]
   )
 }
+
+export async function markAllMessagesReadForUser(user, execute = query) {
+  return execute(
+    `UPDATE user_messages
+     SET read_at = NOW()
+     WHERE customer_id = ? AND user_id = ? AND read_at IS NULL`,
+    [user.customerId, user.userId]
+  )
+}

@@ -19,6 +19,7 @@ import {
   createFaultSupportRequestMessages,
   fetchMessagesForUser,
   hasFaultSupportRequest,
+  markAllMessagesReadForUser,
   markMessageReadForUser
 } from '../services/messageService.js'
 
@@ -334,6 +335,14 @@ router.get('/messages', asyncHandler(async (req, res) => {
     items: items.map(toClientMessage),
     nextCursor: rows.length > limit ? String(items[items.length - 1].id) : ''
   })
+}))
+
+router.post('/messages/read-all', asyncHandler(async (req, res) => {
+  const result = await markAllMessagesReadForUser({
+    customerId: req.user.customer_id,
+    userId: req.user.id
+  })
+  res.json({ success: true, updatedCount: result.affectedRows })
 }))
 
 router.post('/messages/:id/read', asyncHandler(async (req, res) => {

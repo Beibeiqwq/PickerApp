@@ -132,6 +132,10 @@ export async function markMessageRead(id) {
   })
 }
 
+export async function markAllMessagesRead() {
+  return request({ url: '/api/messages/read-all', method: 'POST' })
+}
+
 export async function fetchSettings(options = {}) {
   const data = await request({
     url: '/api/settings',
