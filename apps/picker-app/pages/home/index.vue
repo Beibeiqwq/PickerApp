@@ -1,16 +1,6 @@
 ﻿<template>
   <UxShell :title="adminMode ? '管理首页' : '首页概览'" active-tab="home" right-icon="settings" @right-click="goSettings">
-    <view v-if="adminMode" class="ux-content">
-      <AdminOverview
-        :summary="adminSummary"
-        :vehicle-stats="vehicleStats"
-        :loading="loading"
-        :failed="adminLoadFailed"
-        @refresh="loadHomeData"
-        @navigate="goPage"
-      />
-    </view>
-    <view class="home-hero">
+    <view class="home-hero" :class="{ 'home-hero-admin': adminMode }">
       <image class="home-hero-image" :src="UX_IMAGES.homeHero" mode="aspectFill" />
       <view class="home-hero-mask"></view>
       <view class="home-hero-content">
@@ -33,8 +23,19 @@
     </view>
 
     <view class="ux-content">
+      <view v-if="adminMode" class="home-admin-overview">
+        <AdminOverview
+          :summary="adminSummary"
+          :vehicle-stats="vehicleStats"
+          :loading="loading"
+          :failed="adminLoadFailed"
+          @refresh="loadHomeData"
+          @navigate="goPage"
+        />
+      </view>
+
       <text class="ux-section-title">快捷功能</text>
-      <view class="quick-list ux-grid-responsive">
+      <view class="quick-list ux-grid-responsive" :class="{ 'quick-list-admin': adminMode }">
         <view v-for="item in quickActions" :key="item.title" class="quick-card" @click="goPage(item.pageId)">
           <view class="quick-icon">
             <UxIcon :name="item.icon" :size="42" />
@@ -234,6 +235,14 @@ function goSettings() {
   overflow: hidden;
 }
 
+.home-hero.home-hero-admin {
+  height: auto;
+}
+
+.home-admin-overview {
+  margin-bottom: 24px;
+}
+
 .home-hero-image,
 .home-hero-mask {
   position: absolute;
@@ -259,6 +268,16 @@ function goSettings() {
   justify-content: space-between;
   color: #ffffff;
   box-sizing: border-box;
+}
+
+.home-hero-admin .home-hero-content {
+  min-height: 172px;
+  height: auto;
+  gap: 16px;
+}
+
+.home-hero-admin .balance-panel {
+  flex-wrap: wrap;
 }
 
 .home-welcome,
@@ -342,6 +361,10 @@ function goSettings() {
   flex-direction: column;
   gap: 18rpx;
   margin-bottom: 32rpx;
+}
+
+.quick-list.quick-list-admin {
+  align-items: stretch;
 }
 
 .quick-card {
@@ -471,6 +494,17 @@ function goSettings() {
   color: #172033;
   font-size: 28rpx;
   font-weight: 900;
+}
+
+@media (max-width: 767px) {
+  .home-hero-admin {
+    margin: 24rpx 24rpx 0;
+    border-radius: 16rpx;
+  }
+
+  .home-hero-admin .home-hero-content {
+    padding: 24rpx;
+  }
 }
 
 @media (min-width: 768px) {
