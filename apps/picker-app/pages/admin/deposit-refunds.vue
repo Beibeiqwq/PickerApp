@@ -1,87 +1,130 @@
 <template>
   <UxShell title="押金退还审核" active-tab="profile" show-back>
     <view class="ux-content refund-content">
-      <view class="refund-filters">
-        <view
-          v-for="item in filters"
-          :key="item.value || 'all'"
-          class="refund-filter"
-          :class="{ active: activeFilter === item.value }"
-          @click="selectFilter(item.value)"
-        >
-          {{ item.label }}
+      <view :class="{ 'finance-panel': wideWeb }">
+        <view v-if="wideWeb" class="finance-toolbar">
+          <text class="finance-title">退押申请</text>
+          <button class="finance-button" :loading="loading" :disabled="locked" @click="loadRequests">刷新</button>
         </view>
-      </view>
+        <view :class="wideWeb ? 'finance-tabs' : 'refund-filters'" aria-label="审核状态">
+          <button
+            v-for="item in filters"
+            :key="item.value || 'all'"
+            :class="[wideWeb ? 'finance-tab' : 'refund-filter', { active: activeFilter === item.value }]"
+            :aria-pressed="activeFilter === item.value"
+            :disabled="locked"
+            @click="selectFilter(item.value)"
+          >{{ item.label }}</button>
+        </view>
 
-      <view v-if="loading" class="refund-empty">正在加载审核记录...</view>
-      <view v-else-if="requests.length === 0" class="refund-empty">暂无相关申请</view>
-
-      <view class="ux-grid-two">
-        <view
-          v-for="item in requests"
-          :key="item.id"
-          class="refund-card"
-          :class="{ highlighted: String(item.id) === requestId }"
-        >
-          <view class="refund-head">
-            <view class="refund-title-wrap">
-              <text class="refund-title">{{ item.vehicleName || item.vehicleId }}</text>
-              <text class="refund-subtitle">{{ item.vehicleSn || item.vehicleId }}</text>
+        <view :class="{ 'finance-scroll': wideWeb }">
+          <view :class="wideWeb ? 'finance-table refund-table' : 'ux-grid-two'" :role="wideWeb ? 'table' : null" :aria-label="wideWeb ? '退押申请' : null">
+            <view v-if="wideWeb" class="finance-row finance-head" role="row">
+              <text role="columnheader">车辆</text>
+              <text role="columnheader">申请用户</text>
+              <text class="finance-number" role="columnheader">退款金额</text>
+              <text role="columnheader">申请时间</text>
+              <text role="columnheader">状态</text>
+              <text class="finance-number" role="columnheader">操作 / 审核结果</text>
             </view>
-            <text class="refund-status" :class="item.status">{{ statusText(item.status) }}</text>
-          </view>
 
-          <view class="refund-amount">
-            <text class="refund-amount-label">申请退还</text>
-            <text class="refund-amount-value">¥{{ moneyText(item.amountCents) }}</text>
-          </view>
-
-          <view class="refund-info-row">
-            <text class="refund-info-label">申请用户</text>
-            <text class="refund-info-value">{{ item.userName }} · {{ item.username || '-' }}</text>
-          </view>
-          <view class="refund-info-row">
-            <text class="refund-info-label">申请时间</text>
-            <text class="refund-info-value">{{ formatTime(item.requestedAt) }}</text>
-          </view>
-          <view v-if="item.status !== 'pending'" class="refund-info-row">
-            <text class="refund-info-label">审核信息</text>
-            <text class="refund-info-value">
-              {{ item.reviewerName || '-' }} · {{ formatTime(item.reviewedAt) }}
-            </text>
-          </view>
-          <view v-if="item.reviewRemark" class="refund-info-row">
-            <text class="refund-info-label">审核备注</text>
-            <text class="refund-info-value">{{ item.reviewRemark }}</text>
-          </view>
-
-          <view v-if="item.status === 'pending'" class="refund-actions">
-            <button
-              class="refund-button reject"
-              :loading="reviewingKey === `${item.id}:rejected`"
-              @click="review(item, 'rejected')"
+            <view
+              v-for="item in requests"
+              :key="item.id"
+              :class="[wideWeb ? 'finance-record' : 'refund-card', { highlighted: String(item.id) === requestId }]"
             >
-              <UxIcon name="circle-alert" :size="28" />
-              <text>拒绝</text>
-            </button>
-            <button
-              class="refund-button approve"
-              :loading="reviewingKey === `${item.id}:approved`"
-              @click="review(item, 'approved')"
-            >
-              <UxIcon name="check" :size="28" />
-              <text>通过并退款</text>
-            </button>
+              <view :class="{ 'finance-row': wideWeb }" :role="wideWeb ? 'row' : null">
+                <template v-if="wideWeb">
+                  <view role="cell">
+                    <text class="finance-copy">{{ item.vehicleName || item.vehicleId }}</text>
+                    <text class="finance-caption">{{ item.vehicleSn || item.vehicleId }}</text>
+                  </view>
+                  <view role="cell">
+                    <text>{{ item.userName || item.username || '—' }}</text>
+                    <text v-if="item.username && item.userName && item.username !== item.userName" class="finance-caption">{{ item.username }}</text>
+                  </view>
+                  <text class="finance-number finance-copy" role="cell">¥{{ adminMoney(item.amountCents) }}</text>
+                  <text role="cell">{{ adminTime(item.requestedAt) }}</text>
+                  <view role="cell"><text class="finance-badge" :class="refundTone[item.status]">{{ statusText(item.status) }}</text></view>
+                </template>
+                <template v-else>
+                  <view class="refund-head">
+                    <view class="refund-title-wrap">
+                      <text class="refund-title">{{ item.vehicleName || item.vehicleId }}</text>
+                      <text class="refund-subtitle">{{ item.vehicleSn || item.vehicleId }}</text>
+                    </view>
+                    <text class="refund-status" :class="item.status">{{ statusText(item.status) }}</text>
+                  </view>
+
+                  <view class="refund-amount">
+                    <text class="refund-amount-label">申请退还</text>
+                    <text class="refund-amount-value">¥{{ moneyText(item.amountCents) }}</text>
+                  </view>
+
+                  <view class="refund-info-row">
+                    <text class="refund-info-label">申请用户</text>
+                    <text class="refund-info-value">{{ item.userName }} · {{ item.username || '-' }}</text>
+                  </view>
+                  <view class="refund-info-row">
+                    <text class="refund-info-label">申请时间</text>
+                    <text class="refund-info-value">{{ formatTime(item.requestedAt) }}</text>
+                  </view>
+                  <view v-if="item.status !== 'pending'" class="refund-info-row">
+                    <text class="refund-info-label">审核信息</text>
+                    <text class="refund-info-value">{{ item.reviewerName || '-' }} · {{ formatTime(item.reviewedAt) }}</text>
+                  </view>
+                  <view v-if="item.reviewRemark" class="refund-info-row">
+                    <text class="refund-info-label">审核备注</text>
+                    <text class="refund-info-value">{{ item.reviewRemark }}</text>
+                  </view>
+                </template>
+
+                <view
+                  v-if="item.status === 'pending'"
+                  :class="wideWeb ? 'finance-actions' : 'refund-actions'"
+                  :role="wideWeb ? 'cell' : null"
+                >
+                  <button
+                    :class="wideWeb ? 'finance-button danger' : 'refund-button reject'"
+                    :loading="reviewingKey === item.id + ':rejected'"
+                    :disabled="locked"
+                    @click="review(item, 'rejected')"
+                  >
+                    <UxIcon v-if="!wideWeb" name="circle-alert" :size="28" />
+                    <text>拒绝</text>
+                  </button>
+                  <button
+                    :class="wideWeb ? 'finance-button primary' : 'refund-button approve'"
+                    :loading="reviewingKey === item.id + ':approved'"
+                    :disabled="locked"
+                    @click="review(item, 'approved')"
+                  >
+                    <UxIcon v-if="!wideWeb" name="check" :size="28" />
+                    <text>通过并退款</text>
+                  </button>
+                </view>
+                <view v-else-if="wideWeb" class="refund-result" role="cell">
+                  <text class="finance-copy">{{ item.reviewerName || '—' }}</text>
+                  <text class="finance-caption">{{ adminTime(item.reviewedAt) }}</text>
+                  <text v-if="item.reviewRemark" class="finance-caption">{{ item.reviewRemark }}</text>
+                </view>
+              </view>
+            </view>
           </view>
         </view>
-      </view>
 
+        <view v-if="loadFailed" :class="wideWeb ? 'finance-state error' : 'refund-empty'" role="alert">退押申请加载失败，请刷新重试</view>
+        <view v-else-if="!requests.length" :class="wideWeb ? 'finance-state' : 'refund-empty'">
+          {{ loading ? '正在加载审核记录…' : '暂无相关申请' }}
+        </view>
+        <view v-if="wideWeb && requests.length" class="finance-footer">共 {{ requests.length }} 条</view>
+      </view>
     </view>
   </UxShell>
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import UxShell from '../../components/uxbox/UxShell.vue'
 import UxIcon from '../../components/uxbox/UxIcon.vue'
@@ -89,6 +132,8 @@ import {
   fetchAdminDepositRefunds,
   reviewAdminDepositRefund
 } from '../../services/adminApi'
+import { useViewport } from '../../stores/viewport'
+import { adminMoney, adminTime } from '../../utils/adminDisplay'
 
 const filters = [
   { label: '待审核', value: 'pending' },
@@ -100,9 +145,14 @@ const activeFilter = ref('pending')
 const requestId = ref('')
 const requests = ref([])
 const loading = ref(false)
+const loadFailed = ref(false)
 const reviewingKey = ref('')
+const locked = computed(() => loading.value || Boolean(reviewingKey.value))
+const { viewport, isSplitView } = useViewport()
+const wideWeb = computed(() => viewport.isH5 && isSplitView.value)
+const refundTone = { pending: 'amber', approved: 'green', rejected: 'red' }
 
-onLoad((options) => {
+onLoad((options = {}) => {
   requestId.value = String(options.requestId || '')
   if (requestId.value) activeFilter.value = ''
 })
@@ -110,10 +160,13 @@ onLoad((options) => {
 onShow(loadRequests)
 
 async function loadRequests() {
+  if (loading.value) return
   loading.value = true
+  loadFailed.value = false
   try {
     requests.value = await fetchAdminDepositRefunds(activeFilter.value, requestId.value)
   } catch (error) {
+    loadFailed.value = true
     uni.showToast({ title: error.message || '加载失败', icon: 'none' })
   } finally {
     loading.value = false
@@ -121,7 +174,7 @@ async function loadRequests() {
 }
 
 function selectFilter(value) {
-  if (activeFilter.value === value && !requestId.value) return
+  if (locked.value || (activeFilter.value === value && !requestId.value && !loadFailed.value)) return
   requestId.value = ''
   activeFilter.value = value
   loadRequests()
@@ -175,7 +228,9 @@ function formatTime(value) {
 }
 </script>
 
-<style>
+<style scoped src="../../styles/admin-finance.css"></style>
+
+<style scoped>
 .refund-content {
   width: 100%;
   margin: 0 auto;
@@ -197,14 +252,22 @@ function formatTime(value) {
 .refund-filter {
   min-width: 0;
   height: 62rpx;
+  margin: 0;
+  padding: 0;
+  border: 0;
   display: flex;
   align-items: center;
   justify-content: center;
   border-radius: 12rpx;
+  background: transparent;
   color: #64748b;
   font-size: 23rpx;
   font-weight: 800;
   white-space: nowrap;
+}
+
+.refund-filter::after {
+  border: 0;
 }
 
 .refund-filter.active {
@@ -369,5 +432,14 @@ function formatTime(value) {
 .refund-button.approve {
   background: #0f8f99;
   color: #ffffff;
+}
+
+.refund-table {
+  --finance-table-width: 726px;
+  --finance-columns: minmax(116px, 1.2fr) minmax(101px, 1fr) minmax(86px, 0.75fr) minmax(125px, 1.05fr) minmax(65px, 0.5fr) minmax(130px, 1.2fr);
+}
+
+.refund-result {
+  text-align: right;
 }
 </style>

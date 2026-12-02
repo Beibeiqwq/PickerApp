@@ -1,0 +1,237 @@
+.finance-panel {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.finance-toolbar,
+.finance-search,
+.finance-tabs,
+.finance-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.finance-toolbar {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  padding: 14px 18px;
+}
+
+.finance-title {
+  color: #172033;
+  font-size: 16px;
+  font-weight: 750;
+}
+
+.finance-search {
+  flex-wrap: wrap;
+}
+
+.finance-input {
+  width: clamp(210px, 24vw, 340px);
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid #ccd7e3;
+  border-radius: 8px;
+  box-sizing: border-box;
+  background: #fff;
+  color: #172033;
+  font-size: 13px;
+}
+
+.finance-tabs {
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 0 18px 12px;
+}
+
+.finance-button,
+.finance-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  min-height: 34px;
+  margin: 0;
+  padding: 0 11px;
+  border: 1px solid #d7e1ea;
+  border-radius: 8px;
+  box-sizing: border-box;
+  background: #fff;
+  color: #285468;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.finance-button::after,
+.finance-tab::after {
+  border: 0;
+}
+
+.finance-button.primary {
+  border-color: #096a74;
+  background: #096a74;
+  color: #fff;
+}
+
+.finance-button.danger {
+  border-color: #f1d0cc;
+  color: #b42318;
+}
+
+.finance-button[disabled],
+.finance-tab[disabled] {
+  opacity: 0.55;
+}
+
+.finance-tab {
+  min-height: 32px;
+  border-color: transparent;
+  color: #52647a;
+}
+
+.finance-tab.active {
+  background: #e8f5f6;
+  color: #096a74;
+}
+
+.finance-scroll {
+  overflow-x: auto;
+}
+
+.finance-table {
+  min-width: var(--finance-table-width);
+  border-top: 1px solid #e2e8f0;
+  color: #34445a;
+  font-size: 13px;
+}
+
+.finance-row {
+  display: grid;
+  grid-template-columns: var(--finance-columns);
+  align-items: center;
+  gap: 12px;
+  min-height: 62px;
+  padding: 10px 18px;
+  box-sizing: border-box;
+}
+
+.finance-row > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.finance-head {
+  min-height: 40px;
+  background: #f5f8fb;
+  color: #536377;
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.finance-record + .finance-record {
+  border-top: 1px solid #edf1f5;
+}
+
+.finance-record.highlighted {
+  box-shadow: inset 3px 0 #0f8f99;
+  background: #f0faf9;
+}
+
+.finance-record:hover {
+  background: #f8fafc;
+}
+
+.finance-copy,
+.finance-caption {
+  display: block;
+}
+
+.finance-copy {
+  color: #172033;
+  font-weight: 650;
+}
+
+.finance-caption {
+  margin-top: 3px;
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.finance-number {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.finance-positive {
+  color: #087a67;
+  font-weight: 700;
+}
+
+.finance-negative {
+  color: #b42318;
+  font-weight: 700;
+}
+
+.finance-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: #edf2f7;
+  color: #536377;
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.finance-badge.green { background: #e8f5ef; color: #087a67; }
+.finance-badge.amber { background: #fef4df; color: #815815; }
+.finance-badge.red { background: #fceae8; color: #b42318; }
+.finance-badge.blue { background: #eaf1fa; color: #285781; }
+
+.finance-actions {
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.finance-actions .finance-button {
+  min-height: 32px;
+  padding-inline: 8px;
+  font-size: 12px;
+}
+
+.finance-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 52px;
+  padding: 8px 18px;
+  border-top: 1px solid #edf1f5;
+  box-sizing: border-box;
+  color: #64748b;
+  font-size: 13px;
+}
+
+.finance-state {
+  display: block;
+  padding: 36px 18px;
+  color: #64748b;
+  font-size: 13px;
+  text-align: center;
+}
+
+.finance-state.error {
+  color: #b42318;
+}

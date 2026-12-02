@@ -1,30 +1,84 @@
-﻿<template>
+<template>
   <UxShell title="流水明细" active-tab="profile" show-back>
     <view class="ux-content">
-      <view class="ux-split-layout">
-        <view class="ux-split-panel">
-          <view class="search-card">
+      <view :class="wideWeb ? 'finance-panel' : 'ux-split-layout'">
+        <view :class="wideWeb ? 'finance-toolbar' : 'ux-split-panel'">
+          <text v-if="wideWeb" class="finance-title">账户流水</text>
+          <view :class="wideWeb ? 'finance-search' : 'search-card'">
             <input
               v-model="keyword"
-              class="search-input"
+              :class="wideWeb ? 'finance-input' : 'search-input'"
               confirm-type="search"
               placeholder="查询订单号、用户、车辆或标题"
-              @confirm="handleSearch"
+              @blur="keyword = $event.detail.value"
+              @confirm="refresh($event.detail.value)"
             />
-            <view class="search-actions">
-              <button class="mini-button" :loading="refreshing" @click="handleSearch">查询</button>
-              <button class="ghost-button" @click="resetSearch">重置</button>
+            <view :class="wideWeb ? 'finance-search' : 'search-actions'">
+              <button
+                :class="wideWeb ? 'finance-button primary' : 'mini-button'"
+                :loading="refreshing"
+                :disabled="locked"
+                @click="refresh(keyword)"
+              >查询</button>
+              <button :class="wideWeb ? 'finance-button' : 'ghost-button'" :disabled="locked" @click="resetSearch">重置</button>
+              <button v-if="wideWeb" class="finance-button" :disabled="locked" @click="refresh()">刷新</button>
             </view>
           </view>
         </view>
-        <view class="ux-split-panel">
+
+        <template v-if="wideWeb">
+          <view class="finance-scroll">
+            <view class="finance-table transactions-table" role="table" aria-label="账户流水">
+              <view class="finance-row finance-head" role="row">
+                <text role="columnheader">交易事项</text>
+                <text role="columnheader">用户</text>
+                <text role="columnheader">订单号</text>
+                <text class="finance-number" role="columnheader">交易金额</text>
+                <text class="finance-number" role="columnheader">交易后余额</text>
+                <text role="columnheader">发生时间</text>
+              </view>
+              <view v-for="item in transactions" :key="item.id" class="finance-row finance-record" role="row">
+                <view role="cell">
+                  <view class="transaction-kind">
+                    <text class="finance-copy">{{ item.title || typeText(item.type) }}</text>
+                    <text class="finance-badge" :class="typeTone[item.type]">{{ typeText(item.type) }}</text>
+                  </view>
+                  <text v-if="item.source?.text || item.remark" class="finance-caption">{{ transactionSourceText(item) }}</text>
+                </view>
+                <view role="cell">
+                  <text>{{ item.displayName || item.username || '—' }}</text>
+                  <text v-if="item.username && item.displayName && item.username !== item.displayName" class="finance-caption">{{ item.username }}</text>
+                </view>
+                <text class="transaction-order-number" role="cell">{{ orderNoText(item) || '—' }}</text>
+                <text class="finance-number" :class="item.amountCents >= 0 ? 'finance-positive' : 'finance-negative'" role="cell">
+                  {{ item.amountCents >= 0 ? '+' : '-' }}¥{{ adminMoney(Math.abs(item.amountCents)) }}
+                </text>
+                <text class="finance-number finance-copy" role="cell">¥{{ adminMoney(item.balanceAfterCents) }}</text>
+                <text role="cell">{{ adminTime(item.createdAt) }}</text>
+              </view>
+            </view>
+          </view>
+          <view v-if="loadFailed" class="finance-state error" role="alert">账户流水加载失败，请重试</view>
+          <view v-else-if="!transactions.length" class="finance-state">
+            {{ refreshing ? '正在加载流水…' : '暂无流水记录' }}
+          </view>
+          <view v-if="transactions.length" class="finance-footer">
+            <text>已加载 {{ transactions.length }} 条</text>
+            <button v-if="hasMore" class="finance-button" :loading="loadingMore" :disabled="locked" @click="loadMore">加载更多</button>
+          </view>
+        </template>
+
+        <view v-else class="ux-split-panel">
           <view class="ux-card">
             <view class="ux-between">
               <text class="ux-section-title">账户流水</text>
-              <button class="mini-button" :loading="refreshing" @click="refresh">刷新</button>
+              <button class="mini-button" :loading="refreshing" :disabled="locked" @click="refresh()">刷新</button>
             </view>
 
-            <view v-if="transactions.length === 0 && !refreshing" class="empty">暂无流水记录</view>
+            <view v-if="loadFailed" class="empty" role="alert">账户流水加载失败，请重试</view>
+            <view v-else-if="transactions.length === 0" class="empty">
+              {{ refreshing ? '正在加载流水…' : '暂无流水记录' }}
+            </view>
 
             <view v-for="item in transactions" :key="item.id" class="transaction-row">
               <view class="transaction-main">
@@ -42,14 +96,7 @@
             </view>
           </view>
 
-          <button
-            v-if="hasMore"
-            class="load-more-button"
-            :loading="loadingMore"
-            @click="loadMore"
-          >
-            加载更多
-          </button>
+          <button v-if="hasMore" class="load-more-button" :loading="loadingMore" :disabled="locked" @click="loadMore">加载更多</button>
           <text v-else-if="transactions.length > 0" class="end-text">没有更多记录了</text>
         </view>
       </view>
@@ -58,26 +105,38 @@
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import UxShell from '../../components/uxbox/UxShell.vue'
 import { fetchAdminTransactions } from '../../services/adminApi'
+import { useViewport } from '../../stores/viewport'
+import { adminMoney, adminTime } from '../../utils/adminDisplay'
 
 const PAGE_SIZE = 20
 const transactions = ref([])
 const hasMore = ref(false)
 const refreshing = ref(false)
 const loadingMore = ref(false)
+const loadFailed = ref(false)
 const keyword = ref('')
+const appliedKeyword = ref('')
+const locked = computed(() => refreshing.value || loadingMore.value)
+const { viewport, isSplitView } = useViewport()
+const wideWeb = computed(() => viewport.isH5 && isSplitView.value)
+const typeTone = { recharge: 'green', deduct: 'amber', adjust: 'blue' }
 
-onMounted(refresh)
+onMounted(() => refresh())
 
-async function refresh() {
+async function refresh(query = appliedKeyword.value) {
+  if (locked.value) return
   refreshing.value = true
+  loadFailed.value = false
   try {
-    const data = await fetchAdminTransactions({ limit: PAGE_SIZE, offset: 0, q: keyword.value })
+    const data = await fetchAdminTransactions({ limit: PAGE_SIZE, offset: 0, q: query })
     transactions.value = data.items || []
     hasMore.value = Boolean(data.page?.hasMore)
+    appliedKeyword.value = query
   } catch (error) {
+    loadFailed.value = true
     uni.showToast({ title: error.message || '加载失败', icon: 'none' })
   } finally {
     refreshing.value = false
@@ -85,31 +144,29 @@ async function refresh() {
 }
 
 async function loadMore() {
-  if (loadingMore.value || !hasMore.value) return
+  if (locked.value || !hasMore.value) return
 
   loadingMore.value = true
+  loadFailed.value = false
   try {
     const data = await fetchAdminTransactions({
       limit: PAGE_SIZE,
       offset: transactions.value.length,
-      q: keyword.value
+      q: appliedKeyword.value
     })
     transactions.value = transactions.value.concat(data.items || [])
     hasMore.value = Boolean(data.page?.hasMore)
   } catch (error) {
+    loadFailed.value = true
     uni.showToast({ title: error.message || '加载失败', icon: 'none' })
   } finally {
     loadingMore.value = false
   }
 }
 
-async function handleSearch() {
-  await refresh()
-}
-
 async function resetSearch() {
   keyword.value = ''
-  await refresh()
+  await refresh('')
 }
 
 function moneyText(value) {
@@ -142,7 +199,9 @@ function formatTime(value) {
 }
 </script>
 
-<style>
+<style scoped src="../../styles/admin-finance.css"></style>
+
+<style scoped>
 .mini-button {
   width: 112rpx;
   height: 62rpx;
@@ -295,5 +354,23 @@ function formatTime(value) {
   display: block;
   padding: 12rpx 0 4rpx;
   text-align: center;
+}
+
+.transactions-table {
+  --finance-table-width: 732px;
+  --finance-columns: minmax(144px, 1.55fr) minmax(86px, 0.9fr) minmax(112px, 1.1fr) minmax(82px, 0.8fr) minmax(84px, 0.85fr) minmax(125px, 1.15fr);
+}
+
+.transaction-kind {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px 8px;
+}
+
+.transaction-order-number {
+  color: #52647a;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 </style>

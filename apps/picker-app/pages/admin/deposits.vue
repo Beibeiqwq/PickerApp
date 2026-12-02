@@ -3,131 +3,202 @@
     title="押金管理"
     active-tab="profile"
     show-back
-    right-text="审核记录"
+    :right-text="wideWeb ? '' : '审核记录'"
     @rightClick="goRefundHistory"
   >
     <view class="ux-content deposit-content">
-      <view class="deposit-overview">
+      <view class="deposit-overview" :class="{ 'deposit-overview-web': wideWeb }">
         <view v-for="item in overviewItems" :key="item.label" class="overview-item">
           <text class="overview-value" :class="item.tone">{{ item.value }}</text>
           <text class="overview-label">{{ item.label }}</text>
         </view>
       </view>
 
-      <view class="search-panel">
-        <input
-          v-model="keyword"
-          class="search-input"
-          confirm-type="search"
-          placeholder="查询车辆名称、SN 或用户"
-          @confirm="loadDeposits"
-        />
-        <view class="search-actions">
-          <button class="search-button primary" :loading="loading" @click="loadDeposits">
-            <UxIcon name="search" :size="26" />
-            <text>查询</text>
-          </button>
-          <button class="search-button ghost" @click="resetSearch">重置</button>
+      <view :class="{ 'finance-panel': wideWeb }">
+        <view :class="wideWeb ? 'finance-toolbar' : 'search-panel'">
+          <text v-if="wideWeb" class="finance-title">押金明细</text>
+          <view :class="{ 'finance-search': wideWeb }">
+            <input
+              v-model="keyword"
+              :class="wideWeb ? 'finance-input' : 'search-input'"
+              confirm-type="search"
+              placeholder="查询车辆名称、SN 或用户"
+              @blur="keyword = $event.detail.value"
+              @confirm="loadDeposits($event.detail.value)"
+            />
+            <view :class="wideWeb ? 'finance-search' : 'search-actions'">
+              <button :class="wideWeb ? 'finance-button primary' : 'search-button primary'" :loading="loading" :disabled="loading" @click="loadDeposits()">
+                <UxIcon v-if="!wideWeb" name="search" :size="26" />
+                <text>查询</text>
+              </button>
+              <button :class="wideWeb ? 'finance-button' : 'search-button ghost'" :disabled="loading" @click="resetSearch">重置</button>
+              <button v-if="wideWeb" class="finance-button" @click="goRefundHistory">审核记录</button>
+            </view>
+          </view>
         </view>
-      </view>
 
-      <scroll-view class="filter-scroll" scroll-x :show-scrollbar="false">
-        <view class="filter-row">
-          <view
+        <view v-if="wideWeb" class="finance-tabs" aria-label="押金状态">
+          <button
             v-for="item in filters"
             :key="item.value || 'all'"
-            class="filter-item"
+            class="finance-tab"
             :class="{ active: activeFilter === item.value }"
+            :aria-pressed="activeFilter === item.value"
+            :disabled="loading"
             @click="selectFilter(item.value)"
-          >
-            {{ item.label }}
-          </view>
+          >{{ item.label }}</button>
         </view>
-      </scroll-view>
-
-      <view v-if="loading && deposits.length === 0" class="empty-panel">正在加载押金数据...</view>
-      <view v-else-if="deposits.length === 0" class="empty-panel">暂无相关押金记录</view>
-
-      <view class="ux-grid-two">
-        <view v-for="item in deposits" :key="item.vehicleId" class="deposit-card">
-          <view class="deposit-head">
-            <view class="vehicle-main">
-              <text class="vehicle-name">{{ item.vehicleName || item.vehicleId }}</text>
-              <text class="vehicle-sn">{{ item.vehicleSn || item.vehicleId }}</text>
-            </view>
-            <text class="deposit-status" :class="statusClass(item.status)">
-              {{ statusText(item.status) }}
-            </text>
+        <scroll-view v-else class="filter-scroll" scroll-x :show-scrollbar="false">
+          <view class="filter-row">
+            <view
+              v-for="item in filters"
+              :key="item.value || 'all'"
+              class="filter-item"
+              :class="{ active: activeFilter === item.value }"
+              @click="selectFilter(item.value)"
+            >{{ item.label }}</view>
           </view>
+        </scroll-view>
 
-          <view class="deposit-user">
-            <UxIcon name="user" :size="28" />
-            <text>{{ item.userName ? `${item.userName} · ${item.username || '-'}` : '暂未绑定用户' }}</text>
-          </view>
+        <view v-if="!wideWeb && loadFailed" class="empty-panel">押金数据加载失败，请重新查询</view>
+        <view v-else-if="!wideWeb && deposits.length === 0" class="empty-panel">
+          {{ loading ? '正在加载押金数据…' : '暂无相关押金记录' }}
+        </view>
 
-          <view class="amount-grid">
-            <view class="amount-item">
-              <text class="amount-label">应缴押金</text>
-              <text class="amount-value">¥{{ moneyText(item.amountCents) }}</text>
+        <view :class="{ 'finance-scroll': wideWeb }">
+          <view :class="wideWeb ? 'finance-table deposit-table' : 'ux-grid-two'" :role="wideWeb ? 'table' : null" :aria-label="wideWeb ? '押金明细' : null">
+            <view v-if="wideWeb" class="finance-row finance-head" role="row">
+              <text role="columnheader">车辆</text>
+              <text role="columnheader">绑定用户</text>
+              <text class="finance-number" role="columnheader">应缴押金</text>
+              <text class="finance-number" role="columnheader">已缴押金</text>
+              <text role="columnheader">押金状态</text>
+              <text class="finance-number" role="columnheader">操作</text>
             </view>
-            <view class="amount-item">
-              <text class="amount-label">已缴押金</text>
-              <text class="amount-value paid">¥{{ moneyText(item.paidCents) }}</text>
-            </view>
-          </view>
 
-          <view v-if="item.refundRequest" class="refund-notice">
-            <view class="refund-notice-main">
-              <UxIcon name="clock" :size="30" />
-              <view>
-                <text class="refund-notice-title">押金退还待审核</text>
-                <text class="refund-notice-desc">
-                  ¥{{ moneyText(item.refundRequest.amountCents) }} · {{ formatTime(item.refundRequest.requestedAt) }}
-                </text>
+            <view v-for="item in deposits" :key="item.vehicleId" :class="wideWeb ? 'finance-record' : 'deposit-card'">
+              <view v-if="wideWeb" class="finance-row" role="row">
+                <view role="cell">
+                  <text class="finance-copy">{{ item.vehicleName || item.vehicleId }}</text>
+                  <text class="finance-caption">{{ item.vehicleSn || item.vehicleId }}</text>
+                </view>
+                <view role="cell">
+                  <text>{{ item.userName || item.username || '未绑定' }}</text>
+                  <text v-if="item.username && item.userName && item.username !== item.userName" class="finance-caption">{{ item.username }}</text>
+                </view>
+                <text class="finance-number" role="cell">¥{{ adminMoney(item.amountCents) }}</text>
+                <text class="finance-number" :class="{ 'finance-positive': item.paidCents > 0 }" role="cell">¥{{ adminMoney(item.paidCents) }}</text>
+                <view role="cell">
+                  <text class="finance-badge" :class="item.refundRequest ? 'amber' : depositTone[item.status]">
+                    {{ item.refundRequest ? '退押待审核' : statusText(item.status) }}
+                  </text>
+                  <text v-if="item.refundRequest" class="finance-caption">申请退还 ¥{{ adminMoney(item.refundRequest.amountCents) }}</text>
+                </view>
+                <view class="finance-actions" role="cell">
+                  <button v-if="item.refundRequest" class="finance-button primary" @click="goReview(item)">去审核</button>
+                  <button
+                    v-else
+                    class="finance-button"
+                    :aria-expanded="editingVehicleId === item.vehicleId"
+                    :disabled="Boolean(savingVehicleId)"
+                    @click="toggleEditor(item)"
+                  >{{ editingVehicleId === item.vehicleId ? '收起' : '设置押金' }}</button>
+                </view>
+              </view>
+
+              <template v-else>
+                <view class="deposit-head">
+                  <view class="vehicle-main">
+                    <text class="vehicle-name">{{ item.vehicleName || item.vehicleId }}</text>
+                    <text class="vehicle-sn">{{ item.vehicleSn || item.vehicleId }}</text>
+                  </view>
+                  <text class="deposit-status" :class="statusClass(item.status)">{{ statusText(item.status) }}</text>
+                </view>
+
+                <view class="deposit-user">
+                  <UxIcon name="user" :size="28" />
+                  <text>{{ item.userName ? item.userName + ' · ' + (item.username || '-') : '暂未绑定用户' }}</text>
+                </view>
+
+                <view class="amount-grid">
+                  <view class="amount-item">
+                    <text class="amount-label">应缴押金</text>
+                    <text class="amount-value">¥{{ moneyText(item.amountCents) }}</text>
+                  </view>
+                  <view class="amount-item">
+                    <text class="amount-label">已缴押金</text>
+                    <text class="amount-value paid">¥{{ moneyText(item.paidCents) }}</text>
+                  </view>
+                </view>
+
+                <view v-if="item.refundRequest" class="refund-notice">
+                  <view class="refund-notice-main">
+                    <UxIcon name="clock" :size="30" />
+                    <view>
+                      <text class="refund-notice-title">押金退还待审核</text>
+                      <text class="refund-notice-desc">
+                        ¥{{ moneyText(item.refundRequest.amountCents) }} · {{ formatTime(item.refundRequest.requestedAt) }}
+                      </text>
+                    </view>
+                  </view>
+                  <button class="review-button" @click="goReview(item)">
+                    <text>去审核</text>
+                    <UxIcon name="chevron-right" :size="24" />
+                  </button>
+                </view>
+              </template>
+
+              <view
+                v-if="!wideWeb || (editingVehicleId === item.vehicleId && !item.refundRequest)"
+                class="deposit-editor"
+                :class="{ 'deposit-editor-web': wideWeb }"
+              >
+                <text v-if="!wideWeb" class="editor-title">押金设置</text>
+                <view class="editor-fields">
+                  <view class="editor-field">
+                    <text class="editor-label">金额（元）</text>
+                    <input
+                      v-model="depositForm[item.vehicleId].amountYuan"
+                      class="editor-input"
+                      type="digit"
+                      :disabled="amountLocked(item)"
+                      placeholder="0 表示无需押金"
+                      @blur="depositForm[item.vehicleId].amountYuan = $event.detail.value"
+                    />
+                  </view>
+                  <view class="editor-field">
+                    <text class="editor-label">备注</text>
+                    <input
+                      v-model="depositForm[item.vehicleId].remark"
+                      class="editor-input"
+                      :disabled="Boolean(item.refundRequest)"
+                      placeholder="押金备注"
+                      @blur="depositForm[item.vehicleId].remark = $event.detail.value"
+                    />
+                  </view>
+                </view>
+                <text v-if="item.refundRequest" class="editor-hint danger">退款审核完成前不可修改押金</text>
+                <text v-else-if="item.status === 'paid'" class="editor-hint">已缴押金仅可修改备注</text>
+                <button
+                  :class="wideWeb ? 'finance-button primary' : 'save-button'"
+                  :disabled="Boolean(item.refundRequest) || Boolean(savingVehicleId)"
+                  :loading="savingVehicleId === item.vehicleId"
+                  @click="saveDeposit(item)"
+                >
+                  <UxIcon v-if="!wideWeb" name="check" :size="28" />
+                  <text>保存押金设置</text>
+                </button>
               </view>
             </view>
-            <button class="review-button" @click="goReview(item)">
-              <text>去审核</text>
-              <UxIcon name="chevron-right" :size="24" />
-            </button>
-          </view>
-
-          <view class="deposit-editor">
-            <text class="editor-title">押金设置</text>
-            <view class="editor-field">
-              <text class="editor-label">金额（元）</text>
-              <input
-                v-model="depositForm[item.vehicleId].amountYuan"
-                class="editor-input"
-                type="digit"
-                :disabled="amountLocked(item)"
-                placeholder="0 表示无需押金"
-              />
-            </view>
-            <view class="editor-field">
-              <text class="editor-label">备注</text>
-              <input
-                v-model="depositForm[item.vehicleId].remark"
-                class="editor-input"
-                :disabled="Boolean(item.refundRequest)"
-                placeholder="押金备注"
-              />
-            </view>
-            <text v-if="item.refundRequest" class="editor-hint danger">退款审核完成前不可修改押金</text>
-            <text v-else-if="item.status === 'paid'" class="editor-hint">已缴押金仅可修改备注</text>
-            <button
-              class="save-button"
-              :disabled="Boolean(item.refundRequest)"
-              :loading="savingVehicleId === item.vehicleId"
-              @click="saveDeposit(item)"
-            >
-              <UxIcon name="check" :size="28" />
-              <text>保存押金设置</text>
-            </button>
           </view>
         </view>
-      </view>
 
+        <text v-if="wideWeb && loadFailed" class="finance-state error" role="alert">押金数据加载失败，请重新查询</text>
+        <text v-else-if="wideWeb && !deposits.length" class="finance-state">
+          {{ loading ? '正在加载押金数据…' : '暂无相关押金记录' }}
+        </text>
+        <view v-if="wideWeb && deposits.length" class="finance-footer">共 {{ deposits.length }} 条</view>
+      </view>
     </view>
   </UxShell>
 </template>
@@ -139,6 +210,8 @@ import UxShell from '../../components/uxbox/UxShell.vue'
 import UxIcon from '../../components/uxbox/UxIcon.vue'
 import { getUxRoute } from '../../data/uxbox'
 import { fetchAdminDeposits, setVehicleDeposit } from '../../services/adminApi'
+import { useViewport } from '../../stores/viewport'
+import { adminMoney } from '../../utils/adminDisplay'
 
 const filters = [
   { label: '全部', value: '' },
@@ -150,10 +223,15 @@ const filters = [
 ]
 const deposits = ref([])
 const loading = ref(false)
+const loadFailed = ref(false)
 const savingVehicleId = ref('')
+const editingVehicleId = ref('')
 const keyword = ref('')
 const activeFilter = ref('')
 const depositForm = reactive({})
+const { viewport, isSplitView } = useViewport()
+const wideWeb = computed(() => viewport.isH5 && isSplitView.value)
+const depositTone = { paid: 'green', unpaid: 'amber', refunded: 'green', waived: 'blue' }
 const stats = reactive({
   vehicleCount: 0,
   totalAmountCents: 0,
@@ -162,25 +240,31 @@ const stats = reactive({
   pendingRefundCount: 0
 })
 const overviewItems = computed(() => [
-  { label: '押金总额', value: `¥${moneyText(stats.totalAmountCents)}`, tone: '' },
-  { label: '已缴金额', value: `¥${moneyText(stats.paidAmountCents)}`, tone: 'success' },
+  { label: '押金总额', value: `¥${adminMoney(stats.totalAmountCents)}`, tone: '' },
+  { label: '已缴金额', value: `¥${adminMoney(stats.paidAmountCents)}`, tone: 'success' },
   { label: '未缴车辆', value: String(stats.unpaidCount), tone: 'warning' },
   { label: '待审核', value: String(stats.pendingRefundCount), tone: 'danger' }
 ])
 
-onShow(loadDeposits)
+onShow(() => loadDeposits())
 
-async function loadDeposits() {
+async function loadDeposits(query = keyword.value) {
+  if (loading.value) return
   loading.value = true
+  loadFailed.value = false
   try {
     const data = await fetchAdminDeposits({
       status: activeFilter.value,
-      q: keyword.value
+      q: query
     })
     deposits.value = data.items || []
     Object.assign(stats, data.stats || {})
     resetForms(deposits.value)
+    if (!deposits.value.some((item) => item.vehicleId === editingVehicleId.value)) {
+      editingVehicleId.value = ''
+    }
   } catch (error) {
+    loadFailed.value = true
     uni.showToast({ title: error.message || '加载失败', icon: 'none' })
   } finally {
     loading.value = false
@@ -198,14 +282,19 @@ function resetForms(items) {
 }
 
 function selectFilter(value) {
-  if (activeFilter.value === value) return
+  if (loading.value || activeFilter.value === value) return
   activeFilter.value = value
+  editingVehicleId.value = ''
   loadDeposits()
 }
 
 function resetSearch() {
   keyword.value = ''
   loadDeposits()
+}
+
+function toggleEditor(item) {
+  editingVehicleId.value = editingVehicleId.value === item.vehicleId ? '' : item.vehicleId
 }
 
 function amountLocked(item) {
@@ -227,6 +316,7 @@ async function saveDeposit(item) {
       remark: form.remark || ''
     })
     uni.showToast({ title: amountCents > 0 ? '押金设置已保存' : '已设为无需押金', icon: 'success' })
+    editingVehicleId.value = ''
     await loadDeposits()
   } catch (error) {
     uni.showToast({ title: error.message || '保存失败', icon: 'none' })
@@ -282,7 +372,9 @@ function formatTime(value) {
 }
 </script>
 
-<style>
+<style scoped src="../../styles/admin-finance.css"></style>
+
+<style scoped>
 .deposit-content {
   width: 100%;
   margin: 0 auto;
@@ -650,5 +742,80 @@ function formatTime(value) {
 .save-button[disabled] {
   background: #cbd5e1;
   color: #64748b;
+}
+
+.deposit-overview-web {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 18px;
+  border: 0;
+  background: transparent;
+}
+
+.deposit-overview-web .overview-item {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  min-height: 82px;
+  padding: 13px 16px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.deposit-overview-web .overview-label {
+  order: -1;
+  margin: 0;
+  font-size: 13px;
+}
+
+.deposit-overview-web .overview-value {
+  font-size: 23px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
+.deposit-table {
+  --finance-table-width: 700px;
+  --finance-columns: minmax(132px, 1.45fr) minmax(92px, 1.05fr) minmax(86px, 0.85fr) minmax(86px, 0.85fr) minmax(112px, 1fr) minmax(80px, 0.7fr);
+}
+
+.deposit-editor-web {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 14px 18px;
+  border-top: 1px solid #dce8ed;
+  background: #f3f8f9;
+}
+
+.deposit-editor-web .editor-fields {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(105px, 140px) minmax(170px, 1fr);
+  gap: 12px;
+}
+
+.deposit-editor-web .editor-field,
+.deposit-editor-web .editor-hint {
+  margin-bottom: 0;
+}
+
+.deposit-editor-web .editor-hint {
+  align-self: center;
+}
+
+.deposit-editor-web .editor-input {
+  height: 36px;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.deposit-editor-web .editor-input[disabled] {
+  background: #edf1f5;
 }
 </style>
