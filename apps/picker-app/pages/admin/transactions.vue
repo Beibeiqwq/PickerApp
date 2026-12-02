@@ -70,7 +70,7 @@
 
         <view v-else class="ux-split-panel">
           <view class="ux-card">
-            <view class="ux-between">
+            <view class="ux-between transaction-heading">
               <text class="ux-section-title">账户流水</text>
               <button class="mini-button" :loading="refreshing" :disabled="locked" @click="refresh()">刷新</button>
             </view>
@@ -262,6 +262,14 @@ function formatTime(value) {
   color: #334155;
 }
 
+.transaction-heading {
+  margin-bottom: 16rpx;
+}
+
+.transaction-heading .ux-section-title {
+  margin: 0;
+}
+
 .transaction-row {
   min-height: 108rpx;
   display: flex;
@@ -277,6 +285,7 @@ function formatTime(value) {
 }
 
 .transaction-main {
+  overflow-wrap: anywhere;
   flex: 1;
   min-width: 0;
 }
@@ -303,15 +312,17 @@ function formatTime(value) {
 }
 
 .transaction-order {
-  display: inline-flex;
+  display: inline-block;
+  box-sizing: border-box;
+  max-width: 100%;
   margin-top: 8rpx;
   padding: 6rpx 12rpx;
-  border-radius: 999rpx;
+  border-radius: 12rpx;
   background: #f1f5f9;
   color: #334155;
   font-size: 21rpx;
   font-weight: 800;
-  line-height: 1;
+  line-height: 1.4;
 }
 
 .empty {

@@ -203,7 +203,7 @@ function formatTime(value) {
 }
 </script>
 
-<style>
+<style scoped>
 .account-hero {
   margin-bottom: 22rpx;
   padding: 36rpx 30rpx;
@@ -227,7 +227,15 @@ function formatTime(value) {
 }
 
 .account-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18rpx;
   margin-bottom: 22rpx;
+}
+
+.account-actions .ux-action-button {
+  margin: 0;
+  padding: 0 12rpx;
 }
 
 .account-row {
@@ -244,6 +252,7 @@ function formatTime(value) {
 }
 
 .account-row-main {
+  overflow-wrap: anywhere;
   flex: 1;
   min-width: 0;
   padding: 12rpx 0;

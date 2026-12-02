@@ -433,7 +433,6 @@ function formatTime(value) {
 .search-panel,
 .deposit-card,
 .empty-panel {
-  margin-bottom: 22rpx;
   border: 1rpx solid #e2e8f0;
   border-radius: 16rpx;
   background: #ffffff;
@@ -445,6 +444,30 @@ function formatTime(value) {
 .deposit-card,
 .empty-panel {
   padding: 22rpx;
+}
+
+.search-panel,
+.empty-panel {
+  margin-bottom: 22rpx;
+}
+
+.deposit-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.deposit-card .deposit-editor {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.deposit-card .editor-label {
+  display: block;
+}
+
+.deposit-card .save-button {
+  margin-top: auto;
 }
 
 .search-input,

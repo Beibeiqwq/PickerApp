@@ -514,6 +514,7 @@ function billingEnabled(vehicle) {
 
 .fleet-table:not(.is-table) .fleet-record {
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
   padding: 12px;
   border: 1px solid #e6edf3;
   border-radius: 10px;
@@ -525,8 +526,26 @@ function billingEnabled(vehicle) {
 }
 
 .fleet-table:not(.is-table) .fleet-row-actions {
-  justify-content: flex-end;
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   align-self: end;
+  padding-top: 10px;
+  border-top: 1px solid #edf1f5;
+}
+
+.fleet-table:not(.is-table) .fleet-row-actions .fleet-button {
+  width: 100%;
+}
+
+.fleet-table:not(.is-table) .fleet-row-actions .fleet-button:only-child {
+  grid-column: 1 / -1;
+}
+
+@media (min-width: 768px) {
+  .fleet-table:not(.is-table) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .fleet-footer,

@@ -65,15 +65,17 @@
               <text>{{ item.userRemark }}</text>
             </view>
 
-            <button
-              class="add-button"
-              :loading="submittingId === item.id"
-              :disabled="Boolean(submittingId)"
-              @click="handleAddToHenhouse(item)"
-            >
-              <UxIcon name="plus" :size="28" />
-              <text>加入当前鸡房</text>
-            </button>
+            <view class="robot-card-footer">
+              <button
+                class="add-button"
+                :loading="submittingId === item.id"
+                :disabled="Boolean(submittingId)"
+                @click="handleAddToHenhouse(item)"
+              >
+                <UxIcon name="plus" :size="28" />
+                <text>加入当前鸡房</text>
+              </button>
+            </view>
           </view>
         </view>
 
@@ -296,7 +298,7 @@ function moneyText(value) {
 }
 </script>
 
-<style>
+<style scoped>
 .section-title-row {
   display: flex;
   align-items: center;
@@ -361,7 +363,6 @@ function moneyText(value) {
 
 .robot-card,
 .empty-card {
-  margin-bottom: 22rpx;
   padding: 24rpx;
   border: 1rpx solid #e2e8f0;
   border-radius: 16rpx;
@@ -370,7 +371,13 @@ function moneyText(value) {
   box-sizing: border-box;
 }
 
+.robot-card {
+  display: flex;
+  flex-direction: column;
+}
+
 .empty-card {
+  margin-bottom: 22rpx;
   color: #697586;
   font-size: 26rpx;
   line-height: 1.5;
@@ -484,6 +491,7 @@ function moneyText(value) {
 }
 
 .meta-value.small {
+  text-align: center;
   font-size: 21rpx;
 }
 
@@ -521,12 +529,18 @@ function moneyText(value) {
   color: #697586;
   font-size: 23rpx;
   line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.robot-card-footer {
+  margin-top: auto;
+  padding-top: 22rpx;
 }
 
 .add-button {
   width: 100%;
   min-height: 76rpx;
-  margin: 22rpx 0 0;
+  margin: 0;
   border-radius: 16rpx;
   display: flex;
   align-items: center;

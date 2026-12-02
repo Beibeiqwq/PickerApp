@@ -33,7 +33,7 @@
               :key="item.id"
               :class="[wideWeb ? 'finance-record' : 'refund-card', { highlighted: String(item.id) === requestId }]"
             >
-              <view :class="{ 'finance-row': wideWeb }" :role="wideWeb ? 'row' : null">
+              <view :class="wideWeb ? 'finance-row' : 'refund-card-body'" :role="wideWeb ? 'row' : null">
                 <template v-if="wideWeb">
                   <view role="cell">
                     <text class="finance-copy">{{ item.vehicleName || item.vehicleId }}</text>
@@ -278,7 +278,6 @@ function formatTime(value) {
 
 .refund-card,
 .refund-empty {
-  margin-bottom: 22rpx;
   padding: 26rpx;
   border: 1rpx solid #e2e8f0;
   border-radius: 16rpx;
@@ -287,12 +286,23 @@ function formatTime(value) {
   box-sizing: border-box;
 }
 
+.refund-card,
+.refund-card-body {
+  display: flex;
+  flex-direction: column;
+}
+
+.refund-card-body {
+  flex: 1;
+}
+
 .refund-card.highlighted {
   border-color: #0f8f99;
   box-shadow: 0 0 0 2rpx rgba(15, 143, 153, 0.12);
 }
 
 .refund-empty {
+  margin-top: 22rpx;
   color: #697586;
   font-size: 26rpx;
   text-align: center;
@@ -402,9 +412,10 @@ function formatTime(value) {
 
 .refund-actions {
   display: grid;
-  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16rpx;
-  margin-top: 22rpx;
+  margin-top: auto;
+  padding-top: 22rpx;
 }
 
 .refund-button {

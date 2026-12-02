@@ -83,7 +83,7 @@
             <view :role="wideWeb ? 'cell' : undefined">
               <text class="message-badge" :class="item.level">{{ categoryLabel(item) }}</text>
             </view>
-            <view :role="wideWeb ? 'cell' : undefined">
+            <view class="message-source" :role="wideWeb ? 'cell' : undefined">
               <text>{{ item.vehicleName || item.vehicleSn || item.senderName || '—' }}</text>
               <text v-if="item.vehicleName && item.vehicleSn" class="message-caption">{{ item.vehicleSn }}</text>
             </view>
@@ -617,7 +617,8 @@ function formatTime(value) {
 
 .message-list:not(.is-table) .message-record {
   grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
+  grid-template-rows: 1fr auto auto;
+  align-items: start;
   gap: 8px;
   padding: 12px;
   border: 1px solid #e6edf3;
@@ -628,6 +629,11 @@ function formatTime(value) {
   grid-column: 1 / -1;
 }
 
+.message-list:not(.is-table) .message-source {
+  grid-column: 2;
+  align-self: center;
+}
+
 .message-list:not(.is-table) .message-time {
   grid-column: 1 / 3;
   grid-row: 3;
@@ -636,6 +642,13 @@ function formatTime(value) {
 .message-list:not(.is-table) .message-row-actions {
   grid-column: 3;
   grid-row: 2 / 4;
+  align-self: end;
+}
+
+@media (min-width: 768px) {
+  .message-list:not(.is-table) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .message-footer,

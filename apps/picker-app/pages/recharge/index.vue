@@ -1,84 +1,81 @@
 ﻿<template>
   <UxShell title="账户充值" show-back>
     <view class="ux-content">
-      <view class="ux-split-layout">
-        <view class="ux-split-panel">
-          <view class="recharge-balance">
-            <view>
-              <text class="balance-label">账户余额</text>
-              <text class="balance">¥{{ moneyText(balanceCents) }}</text>
-            </view>
-            <view class="safe-row">
-              <UxIcon name="check" :size="26" />
-              <text>账户安全</text>
-            </view>
+      <view class="recharge-balance">
+        <view>
+          <text class="balance-label">账户余额</text>
+          <text class="balance">¥{{ moneyText(balanceCents) }}</text>
+        </view>
+        <view class="safe-row">
+          <UxIcon name="check" :size="26" />
+          <text>账户安全</text>
+        </view>
+      </view>
+
+      <view class="ux-grid-two">
+        <view class="ux-card">
+          <text class="ux-section-title">选择充值金额</text>
+          <view class="amount-grid">
+            <button
+              v-for="amount in quickAmounts"
+              :key="amount"
+              class="amount-card"
+              :class="{ active: selectedAmount === amount }"
+              @click="selectAmount(amount)"
+            >
+              <text class="amount-value">¥{{ amount }}</text>
+            </button>
           </view>
 
-          <view class="section-block">
-            <text class="section-heading">选择充值金额</text>
-            <view class="amount-grid">
-              <button
-                v-for="amount in quickAmounts"
-                :key="amount"
-                class="amount-card"
-                :class="{ active: selectedAmount === amount }"
-                @click="selectAmount(amount)"
-              >
-                <text class="amount-value">¥{{ amount }}</text>
-              </button>
-            </view>
+          <view class="custom-row">
+            <text class="currency">¥</text>
+            <input
+              v-model="amountYuan"
+              class="amount-input"
+              type="digit"
+              placeholder="自定义金额"
+              confirm-type="done"
+              @input="normalizeInput"
+            />
+          </view>
+        </view>
 
-            <view class="custom-row">
-              <text class="currency">¥</text>
-              <input
-                v-model="amountYuan"
-                class="amount-input"
-                type="digit"
-                placeholder="自定义金额"
-                confirm-type="done"
-                @input="normalizeInput"
-              />
+        <view class="ux-card">
+          <text class="ux-section-title">选择支付方式</text>
+          <view
+            v-for="item in paymentMethods"
+            :key="item.value"
+            class="payment-row"
+            :class="{ active: paymentMethod === item.value }"
+            @click="paymentMethod = item.value"
+          >
+            <view class="radio-dot">
+              <view v-if="paymentMethod === item.value" class="radio-inner"></view>
+            </view>
+            <view class="payment-icon">
+              <UxIcon :name="item.icon" :size="32" />
+            </view>
+            <view class="payment-main">
+              <text class="payment-title">{{ item.label }}</text>
+              <text class="payment-desc">{{ item.desc }}</text>
             </view>
           </view>
         </view>
-        <view class="ux-split-panel">
-          <view class="ux-card">
-            <text class="ux-section-title">选择支付方式</text>
-            <view
-              v-for="item in paymentMethods"
-              :key="item.value"
-              class="payment-row"
-              :class="{ active: paymentMethod === item.value }"
-              @click="paymentMethod = item.value"
-            >
-              <view class="radio-dot">
-                <view v-if="paymentMethod === item.value" class="radio-inner"></view>
-              </view>
-              <view class="payment-icon">
-                <UxIcon :name="item.icon" :size="32" />
-              </view>
-              <view class="payment-main">
-                <text class="payment-title">{{ item.label }}</text>
-                <text class="payment-desc">{{ item.desc }}</text>
-              </view>
-            </view>
-          </view>
+      </view>
 
-          <button class="ux-action-button" :loading="submitting" @click="handleSubmit">
-            <UxIcon name="wallet" :size="30" />
-            <text>确认充值</text>
-          </button>
+      <button class="ux-action-button ux-content-action" :loading="submitting" @click="handleSubmit">
+        <UxIcon name="wallet" :size="30" />
+        <text>确认充值</text>
+      </button>
 
-          <view class="notice-card">
-            <view class="notice-icon">
-              <UxIcon name="info" :size="30" />
-            </view>
-            <view class="notice-main">
-              <text class="notice-title">充值说明</text>
-              <text class="notice-line">充值金额将用于小车租赁费用、日常扣费和押金</text>
-              <text class="notice-line">当前为模拟支付，后续可接入真实支付网关</text>
-            </view>
-          </view>
+      <view class="notice-card">
+        <view class="notice-icon">
+          <UxIcon name="info" :size="30" />
+        </view>
+        <view class="notice-main">
+          <text class="notice-title">充值说明</text>
+          <text class="notice-line">充值金额将用于小车租赁费用、日常扣费和押金</text>
+          <text class="notice-line">当前为模拟支付，后续可接入真实支付网关</text>
         </view>
       </view>
     </view>
@@ -181,7 +178,7 @@ function moneyText(value) {
 }
 </script>
 
-<style>
+<style scoped>
 .recharge-balance {
   margin-bottom: 28rpx;
   padding: 36rpx 32rpx;
@@ -207,27 +204,17 @@ function moneyText(value) {
   font-size: 64rpx;
   font-weight: 900;
   line-height: 1.12;
+  overflow-wrap: anywhere;
 }
 
 .safe-row {
   display: flex;
   align-items: center;
   gap: 8rpx;
+  flex-shrink: 0;
   color: rgba(255, 255, 255, 0.82);
   font-size: 23rpx;
   font-weight: 800;
-}
-
-.section-block {
-  margin-bottom: 28rpx;
-}
-
-.section-heading {
-  display: block;
-  margin-bottom: 18rpx;
-  color: #172033;
-  font-size: 30rpx;
-  font-weight: 900;
 }
 
 .amount-grid {
@@ -291,13 +278,17 @@ function moneyText(value) {
 .payment-row {
   min-height: 92rpx;
   padding: 18rpx;
-  margin-top: 16rpx;
+  box-sizing: border-box;
   border: 1rpx solid #d7dee8;
   border-radius: 16rpx;
   display: flex;
   align-items: center;
   gap: 16rpx;
   background: #ffffff;
+}
+
+.payment-row + .payment-row {
+  margin-top: 16rpx;
 }
 
 .payment-row.active {

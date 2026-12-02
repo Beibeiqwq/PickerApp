@@ -347,7 +347,7 @@ function formatDate(value) {
 }
 </script>
 
-<style>
+<style scoped>
 .ux-deposit-content {
   width: 100%;
   margin: 0 auto;
@@ -355,7 +355,23 @@ function formatDate(value) {
 }
 
 .ux-deposit-section {
-  padding-bottom: 18rpx;
+  display: flex;
+  flex-direction: column;
+  padding: 22rpx;
+  border: 1rpx solid #e2e8f0;
+  border-radius: 16rpx;
+  background: #fff;
+  box-sizing: border-box;
+}
+
+.ux-deposit-section .ux-deposit-card {
+  border-radius: 12rpx;
+  box-shadow: none;
+}
+
+.ux-deposit-section .ux-deposit-card-main {
+  border-color: #cbe7e9;
+  background: #f2fafb;
 }
 
 .ux-deposit-card,
@@ -695,7 +711,7 @@ function formatDate(value) {
   display: flex;
   flex-direction: column;
   gap: 18rpx;
-  margin-bottom: 22rpx;
+  margin-top: auto;
 }
 
 .ux-deposit-button {
@@ -737,7 +753,7 @@ function formatDate(value) {
 }
 
 .ux-deposit-support {
-  padding: 10rpx 0 22rpx;
+  padding: 16rpx 0 0;
   color: #94a3b8;
   font-size: 22rpx;
   line-height: 1.35;

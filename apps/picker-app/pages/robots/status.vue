@@ -94,39 +94,41 @@
               </view>
             </view>
 
-            <view class="ux-card">
-              <text class="ux-section-title">机械臂状态</text>
-              <view class="ux-info-row">
-                <text class="ux-info-label">状态</text>
-                <text class="status-level-badge" :class="levelTone(status.arm.level)">{{ levelText(status.arm.level) }}</text>
+            <view class="ux-grid-two status-panels">
+              <view class="ux-card">
+                <text class="ux-section-title">机械臂状态</text>
+                <view class="ux-info-row">
+                  <text class="ux-info-label">状态</text>
+                  <text class="status-level-badge" :class="levelTone(status.arm.level)">{{ levelText(status.arm.level) }}</text>
+                </view>
+                <view class="ux-info-row">
+                  <text class="ux-info-label">故障设备</text>
+                  <text class="ux-info-value">{{ formatStatusNames(status.arm.armName) }}</text>
+                </view>
+                <view class="ux-info-row">
+                  <text class="ux-info-label">故障位</text>
+                  <text class="ux-info-value">{{ formatFaultBits(status.arm.faultBits) }}</text>
+                </view>
               </view>
-              <view class="ux-info-row">
-                <text class="ux-info-label">故障设备</text>
-                <text class="ux-info-value">{{ formatStatusNames(status.arm.armName) }}</text>
-              </view>
-              <view class="ux-info-row">
-                <text class="ux-info-label">故障位</text>
-                <text class="ux-info-value">{{ formatFaultBits(status.arm.faultBits) }}</text>
-              </view>
-            </view>
 
-            <view class="ux-card">
-              <text class="ux-section-title">导航状态</text>
-              <view class="ux-info-row">
-                <text class="ux-info-label">导航服务</text>
-                <text class="ux-info-value">{{ status.route.actionServerAvailable ? '可用' : '不可用' }}</text>
-              </view>
-              <view class="ux-info-row">
-                <text class="ux-info-label">状态</text>
-                <text class="ux-info-value">{{ status.route.state }}</text>
-              </view>
-              <view class="ux-info-row">
-                <text class="ux-info-label">阶段</text>
-                <text class="ux-info-value">{{ status.route.stage }}</text>
-              </view>
-              <view class="ux-info-row">
-                <text class="ux-info-label">节点</text>
-                <text class="ux-info-value">{{ status.route.lastNodeId }} -> {{ status.route.nextNodeId }}</text>
+              <view class="ux-card">
+                <text class="ux-section-title">导航状态</text>
+                <view class="ux-info-row">
+                  <text class="ux-info-label">导航服务</text>
+                  <text class="ux-info-value">{{ status.route.actionServerAvailable ? '可用' : '不可用' }}</text>
+                </view>
+                <view class="ux-info-row">
+                  <text class="ux-info-label">状态</text>
+                  <text class="ux-info-value">{{ status.route.state }}</text>
+                </view>
+                <view class="ux-info-row">
+                  <text class="ux-info-label">阶段</text>
+                  <text class="ux-info-value">{{ status.route.stage }}</text>
+                </view>
+                <view class="ux-info-row">
+                  <text class="ux-info-label">节点</text>
+                  <text class="ux-info-value">{{ status.route.lastNodeId }} -> {{ status.route.nextNodeId }}</text>
+                </view>
               </view>
             </view>
           </view>
@@ -205,7 +207,17 @@ function goDeposit() {
 }
 </script>
 
-<style>
+<style scoped>
+.status-panels {
+  margin-bottom: 22rpx;
+}
+
+@media (min-width: 1024px) and (max-width: 1199px) {
+  .status-panels.ux-grid-two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .status-hero {
   margin-bottom: 22rpx;
   padding: 30rpx;

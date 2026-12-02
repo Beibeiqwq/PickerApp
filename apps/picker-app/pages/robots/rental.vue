@@ -261,7 +261,7 @@ function goBackToDetail() {
 }
 </script>
 
-<style>
+<style scoped>
 .refresh-row {
   display: flex;
   justify-content: flex-end;
@@ -287,13 +287,22 @@ function goBackToDetail() {
 .overview-card,
 .rental-card,
 .empty-card {
-  margin-bottom: 22rpx;
   padding: 24rpx;
   border: 1rpx solid #e2e8f0;
   border-radius: 16rpx;
   background: #ffffff;
   box-shadow: 0 8rpx 24rpx rgba(15, 23, 42, 0.04);
   box-sizing: border-box;
+}
+
+.overview-card,
+.empty-card {
+  margin-bottom: 22rpx;
+}
+
+.rental-card {
+  display: flex;
+  flex-direction: column;
 }
 
 .overview-grid {
@@ -459,14 +468,17 @@ function goBackToDetail() {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12rpx;
-  margin-top: 18rpx;
+  margin-top: auto;
+  padding-top: 18rpx;
 }
 
 .action-button,
 .bottom-button {
   min-width: 0;
+  width: 100%;
   height: 72rpx;
   margin: 0;
+  padding: 0 8rpx;
   border-radius: 16rpx;
   display: flex;
   align-items: center;
@@ -492,6 +504,7 @@ function goBackToDetail() {
 
 .bottom-actions {
   display: grid;
+  margin-top: 22rpx;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 18rpx;
   padding-bottom: 8rpx;

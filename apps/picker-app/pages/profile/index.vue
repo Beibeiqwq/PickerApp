@@ -53,7 +53,7 @@
             </view>
           </view>
 
-          <button class="logout-button" :loading="loggingOut" @click="handleLogout">
+          <button class="logout-button ux-content-action" :loading="loggingOut" @click="handleLogout">
             <UxIcon name="logout" :size="30" />
             <text>退出登录</text>
           </button>
@@ -158,7 +158,7 @@ function moneyText(value) {
 }
 </script>
 
-<style>
+<style scoped>
 .profile-overview,
 .balance-preview,
 .menu-card {
@@ -193,6 +193,7 @@ function moneyText(value) {
 }
 
 .profile-main {
+  overflow-wrap: anywhere;
   flex: 1;
   min-width: 0;
 }
@@ -335,7 +336,7 @@ function moneyText(value) {
 .logout-button {
   width: 100%;
   height: 86rpx;
-  margin: 8rpx 0 30rpx;
+  margin: 0;
   border-radius: 16rpx;
   display: flex;
   align-items: center;

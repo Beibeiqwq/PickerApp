@@ -218,7 +218,7 @@ function isCurrentMonth(value) {
 }
 </script>
 
-<style>
+<style scoped>
 .daily-fee-content {
   width: 100%;
   margin: 0 auto;
@@ -342,7 +342,7 @@ function isCurrentMonth(value) {
   align-items: center;
   justify-content: space-between;
   gap: 18rpx;
-  margin: 4rpx 0 16rpx;
+  margin: 0 0 16rpx;
 }
 
 .daily-section-title {

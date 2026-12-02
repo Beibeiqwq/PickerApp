@@ -36,7 +36,7 @@
       </view>
 
       <text class="ux-section-title">快捷功能</text>
-      <view class="quick-list ux-grid-responsive" :class="{ 'quick-list-admin': adminMode }">
+      <view class="quick-list" :class="adminMode ? 'ux-grid-responsive' : 'ux-grid-two'">
         <view v-for="item in quickActions" :key="item.title" class="quick-card" @click="goPage(item.pageId)">
           <view class="quick-icon">
             <UxIcon :name="item.icon" :size="42" />
@@ -61,11 +61,11 @@
           <view
             v-for="item in vehicles.slice(0, 3)"
             :key="item.id"
-            class="ux-list-card ux-row home-vehicle-card"
+            class="ux-list-card ux-row home-preview-card"
             @click="goVehicle(item)"
           >
-            <image class="vehicle-avatar" :src="robotImage(item)" mode="aspectFill" />
-            <view class="ux-list-body home-vehicle-body">
+            <image class="preview-avatar" :src="robotImage(item)" mode="aspectFill" />
+            <view class="ux-list-body home-preview-body">
               <text class="ux-card-title">{{ item.name || item.sn || item.id }}</text>
               <text class="ux-card-desc">{{ item.sn || item.id }}</text>
               <view class="ux-badge-row">
@@ -73,7 +73,7 @@
                 <text class="ux-badge">{{ batteryText(item.batteryPercent) }}</text>
               </view>
             </view>
-            <UxIcon class="quick-arrow list-arrow" name="chevron-right" :size="34" />
+            <UxIcon class="quick-arrow" name="chevron-right" :size="34" />
           </view>
         </view>
       </template>
@@ -91,11 +91,11 @@
           <view
             v-for="item in henhouses.slice(0, 3)"
             :key="item.id"
-            class="henhouse-summary-card"
+            class="ux-list-card ux-row home-preview-card"
             @click="goHenhouse(item)"
           >
-            <image class="henhouse-summary-image" :src="henhouseImage(item)" mode="aspectFill" />
-            <view class="henhouse-summary-body">
+            <image class="preview-avatar" :src="henhouseImage(item)" mode="aspectFill" />
+            <view class="ux-list-body home-preview-body">
               <text class="ux-card-title">{{ item.name || '未命名鸡房' }}</text>
               <text class="ux-card-desc">{{ item.location || '未填写位置' }}</text>
               <view class="ux-badge-row">
@@ -106,7 +106,7 @@
           </view>
         </view>
 
-        <button class="add-henhouse-button" @click="goPage('add_henhouse')">
+        <button class="add-henhouse-button ux-content-action" @click="goPage('add_henhouse')">
           <UxIcon name="plus" :size="30" />
           <text>添加新鸡房</text>
         </button>
@@ -262,7 +262,7 @@ function goSettings() {
 }
 </script>
 
-<style>
+<style scoped>
 .home-hero {
   position: relative;
   height: 456rpx;
@@ -391,14 +391,7 @@ function goSettings() {
 }
 
 .quick-list {
-  display: flex;
-  flex-direction: column;
-  gap: 18rpx;
   margin-bottom: 32rpx;
-}
-
-.quick-list.quick-list-admin {
-  align-items: stretch;
 }
 
 .quick-card {
@@ -413,7 +406,7 @@ function goSettings() {
 }
 
 .quick-icon,
-.vehicle-avatar {
+.preview-avatar {
   width: 76rpx;
   height: 76rpx;
   border-radius: 16rpx;
@@ -427,24 +420,22 @@ function goSettings() {
   flex-shrink: 0;
 }
 
-.vehicle-avatar {
+.preview-avatar {
   display: block;
   overflow: hidden;
 }
 
-.home-vehicle-card {
-  align-items: flex-start;
+.home-preview-card {
   gap: 22rpx;
   padding: 24rpx;
 }
 
-.home-vehicle-body {
+.home-preview-body {
   padding: 0;
 }
 
-.home-vehicle-card .list-arrow {
-  align-self: center;
-  margin-right: 0;
+.home-preview-body .ux-badge-row {
+  margin-top: 12rpx;
 }
 
 .quick-body {
@@ -461,14 +452,15 @@ function goSettings() {
   margin-bottom: 16rpx;
 }
 
+.section-row .ux-section-title {
+  margin-bottom: 0;
+}
+
 .section-link {
+  flex-shrink: 0;
   color: #0f8f99;
   font-size: 24rpx;
   font-weight: 800;
-}
-
-.list-arrow {
-  margin-right: 20rpx;
 }
 
 .empty-card {
@@ -481,43 +473,9 @@ function goSettings() {
   font-size: 26rpx;
 }
 
-.henhouse-summary-card {
-  min-height: 192rpx;
-  margin-bottom: 18rpx;
-  display: flex;
-  align-items: center;
-  gap: 20rpx;
-  border: 1rpx solid #e2e8f0;
-  border-radius: 16rpx;
-  overflow: hidden;
-  background: #ffffff;
-  box-shadow: 0 8rpx 24rpx rgba(15, 23, 42, 0.04);
-  box-sizing: border-box;
-}
-
-.henhouse-summary-image {
-  width: 192rpx;
-  height: 192rpx;
-  flex-shrink: 0;
-  background: #ecfeff;
-}
-
-.image-fallback {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #0f8f99;
-}
-
-.henhouse-summary-body {
-  flex: 1;
-  min-width: 0;
-}
-
 .add-henhouse-button {
   width: 100%;
   height: 84rpx;
-  margin: 10rpx 0 0;
   border: 1rpx solid #d7dee8;
   border-radius: 16rpx;
   display: flex;
@@ -550,10 +508,6 @@ function goSettings() {
 
   .home-hero-content {
     padding: 24px;
-  }
-
-  .quick-list {
-    display: grid;
   }
 }
 

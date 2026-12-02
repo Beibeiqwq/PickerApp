@@ -59,7 +59,7 @@
             </view>
           </view>
           <view class="ux-split-panel">
-            <view class="ux-metric-grid">
+            <view class="ux-metric-grid ux-metric-grid-wide">
               <view class="ux-metric-card">
                 <view class="metric-icon">
                   <UxIcon name="bot" :size="34" />
@@ -96,7 +96,7 @@
 
             <view v-if="vehicles.length === 0" class="empty-card">暂无归属当前鸡房的小车</view>
 
-            <view class="ux-grid-two">
+            <view v-else class="henhouse-vehicles">
               <view
                 v-for="item in vehicles"
                 :key="item.id"
@@ -289,11 +289,10 @@ function formatTime(value) {
 }
 </script>
 
-<style>
+<style scoped>
 .henhouse-card,
 .robot-card,
 .empty-card {
-  margin-bottom: 22rpx;
   border: 1rpx solid #e2e8f0;
   border-radius: 16rpx;
   background: #ffffff;
@@ -302,6 +301,7 @@ function formatTime(value) {
 }
 
 .henhouse-card {
+  margin-bottom: 22rpx;
   overflow: hidden;
 }
 
@@ -395,6 +395,11 @@ function formatTime(value) {
 .metric-icon.warn {
   background: #fef3c7;
   color: #a16207;
+}
+
+.henhouse-vehicles {
+  display: grid;
+  gap: 16rpx;
 }
 
 .robot-card {
@@ -561,6 +566,7 @@ function formatTime(value) {
 }
 
 .action-bar {
+  margin-bottom: 22rpx;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 18rpx;
@@ -590,5 +596,19 @@ function formatTime(value) {
   border: 1rpx solid #d7dee8;
   background: #ffffff;
   color: #172033;
+}
+
+@media (max-width: 420px) {
+  .robot-card {
+    flex-wrap: wrap;
+  }
+
+  .robot-side {
+    width: 100%;
+    flex-direction: row-reverse;
+    justify-content: space-between;
+    padding-top: 12rpx;
+    border-top: 1rpx solid #edf1f5;
+  }
 }
 </style>

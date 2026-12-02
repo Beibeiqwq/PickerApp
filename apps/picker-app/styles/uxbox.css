@@ -175,6 +175,10 @@ button text {
 }
 
 .ux-header-action {
+  width: auto;
+  min-width: 80rpx;
+  padding: 0 8rpx;
+  white-space: nowrap;
   color: #0f8f99;
   font-size: 24rpx;
   font-weight: 700;
@@ -312,6 +316,11 @@ button text {
   margin-bottom: 22rpx;
 }
 
+.ux-metric-grid > .ux-metric-card {
+  min-width: 0;
+  margin-bottom: 0;
+}
+
 .ux-metric-card {
   min-height: 146rpx;
   padding: 24rpx;
@@ -349,6 +358,10 @@ button text {
 
 .ux-action-button:first-child {
   margin-top: 0;
+}
+
+.ux-content .ux-content-action {
+  margin: 22rpx 0 0;
 }
 
 .ux-action-button.ghost {
@@ -420,11 +433,14 @@ button text {
 }
 
 .ux-info-label {
+  flex-shrink: 0;
   color: #697586;
   font-size: 25rpx;
 }
 
 .ux-info-value {
+  min-width: 0;
+  overflow-wrap: anywhere;
   color: #172033;
   font-size: 26rpx;
   font-weight: 800;
@@ -593,6 +609,7 @@ button text {
 }
 
 .ux-card-title {
+  overflow-wrap: anywhere;
   display: block;
   color: #172033;
   font-size: 30rpx;
@@ -601,6 +618,7 @@ button text {
 }
 
 .ux-card-desc {
+  overflow-wrap: anywhere;
   display: block;
   margin-top: 8rpx;
   color: #697586;
@@ -623,15 +641,21 @@ button text {
 
 
 .ux-grid-responsive,
-.ux-grid-two,
-.ux-split-layout {
-  gap: 16px;
-  align-items: start;
+.ux-grid-two {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 22rpx;
 }
 
 .ux-grid-responsive > *,
+.ux-grid-two > *,
 .ux-split-panel {
   min-width: 0;
+}
+
+.ux-grid-responsive > .ux-list-card,
+.ux-grid-two > .ux-card {
+  margin-bottom: 0;
 }
 
 .ux-sidebar {
@@ -778,6 +802,13 @@ button text {
   .ux-grid-two {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  .ux-content .ux-content-action {
+    width: 180px;
+    max-width: 100%;
+    margin-left: auto;
   }
 
   .ux-workspace .ux-content-reading {
@@ -790,18 +821,19 @@ button text {
 }
 
 @media (min-width: 1024px) {
-  .ux-grid-responsive {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
   .ux-split-layout {
     display: grid;
     grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    align-items: start;
     gap: 20px;
   }
 }
 
 @media (min-width: 1200px) {
+  .ux-grid-responsive {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
   .ux-workspace .ux-content {
     padding: 28px 32px;
   }

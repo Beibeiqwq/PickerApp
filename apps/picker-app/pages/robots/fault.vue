@@ -211,7 +211,7 @@ function formatTime(value) {
 }
 </script>
 
-<style>
+<style scoped>
 .fault-content {
   width: 100%;
   margin: 0 auto;
@@ -236,14 +236,19 @@ function formatTime(value) {
 }
 
 .fault-detail {
-  padding-bottom: 28rpx;
-  margin-bottom: 28rpx;
-  border-bottom: 1rpx solid #d7dee8;
+  display: flex;
+  flex-direction: column;
+  padding: 24rpx;
+  border: 1rpx solid #e2e8f0;
+  border-radius: 16rpx;
+  background: #fff;
+  box-sizing: border-box;
 }
 
-.fault-detail:last-child {
-  margin-bottom: 0;
-  border-bottom: 0;
+.fault-detail .detail-section {
+  padding: 18rpx 20rpx;
+  border: 0;
+  background: #f8fafc;
 }
 
 .fault-summary {
@@ -269,6 +274,7 @@ function formatTime(value) {
 .section-content,
 .solution-line {
   display: block;
+  overflow-wrap: anywhere;
 }
 
 .fault-title {
@@ -369,8 +375,9 @@ function formatTime(value) {
 
 .fault-actions {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14rpx;
+  margin-top: auto;
 }
 
 .action-button {

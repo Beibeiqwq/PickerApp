@@ -79,7 +79,7 @@
         </view>
       </view>
 
-      <button class="ux-action-button" @click="goAdd">
+      <button class="ux-action-button ux-content-action" @click="goAdd">
         <UxIcon name="plus" :size="30" />
         <text>绑定捡蛋小车</text>
       </button>
@@ -208,7 +208,7 @@ function eggText(item) {
 }
 </script>
 
-<style>
+<style scoped>
 .robot-total {
   text-align: right;
 }
@@ -227,9 +227,8 @@ function eggText(item) {
 
 .robot-card,
 .empty-card {
-  margin-bottom: 22rpx;
   border: 1rpx solid #e2e8f0;
-  border-radius: 22rpx;
+  border-radius: 16rpx;
   background: #ffffff;
   box-shadow: 0 8rpx 24rpx rgba(15, 23, 42, 0.04);
 }
@@ -244,6 +243,7 @@ function eggText(item) {
 }
 
 .empty-card {
+  margin-bottom: 22rpx;
   padding: 24rpx;
   color: #697586;
   font-size: 26rpx;
@@ -317,6 +317,7 @@ function eggText(item) {
 }
 
 .robot-subtitle {
+  overflow-wrap: anywhere;
   margin-top: 8rpx;
   color: #526174;
   font-size: 25rpx;
@@ -333,6 +334,7 @@ function eggText(item) {
 
 .robot-meta {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 22rpx;
   margin-top: 22rpx;
@@ -426,7 +428,17 @@ function eggText(item) {
 
   .robot-list-content .robot-image {
     width: 100%;
-    height: 124px;
+    height: 144px;
+  }
+
+  .robot-list-content .robot-main {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .robot-list-content .robot-meta {
+    margin-top: auto;
+    padding-top: 18rpx;
   }
 
   .robot-list-content .robot-side {

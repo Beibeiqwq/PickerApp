@@ -26,8 +26,10 @@
               <checkbox :checked="form.isDefault" color="#0f8f99" @click="form.isDefault = !form.isDefault" />
               <text>设为默认地址</text>
             </label>
-            <button class="ux-action-button" :loading="saving" @click="saveAddress">保存地址</button>
-            <button v-if="editingId" class="ux-action-button ghost" @click="resetForm">取消编辑</button>
+            <view class="address-form-actions">
+              <button class="ux-action-button" :loading="saving" @click="saveAddress">保存地址</button>
+              <button v-if="editingId" class="ux-action-button ghost" @click="resetForm">取消编辑</button>
+            </view>
           </view>
         </view>
         <view class="ux-split-panel">
@@ -35,8 +37,8 @@
           <view v-else-if="addresses.length === 0" class="empty-card">暂无收货地址</view>
 
           <view v-for="item in addresses" :key="item.id" class="address-card">
-            <view class="ux-between">
-              <view>
+            <view class="ux-between address-head">
+              <view class="address-copy">
                 <text class="address-name">{{ item.contactName }} {{ item.phone }}</text>
                 <text class="address-detail">{{ fullAddress(item) }}</text>
               </view>
@@ -144,7 +146,7 @@ function fullAddress(item) {
 }
 </script>
 
-<style>
+<style scoped>
 .address-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -174,6 +176,28 @@ function fullAddress(item) {
 .empty-card {
   color: #697586;
   font-size: 26rpx;
+}
+
+.address-form-actions {
+  display: flex;
+  gap: 18rpx;
+  margin-top: 16rpx;
+}
+
+.address-form-actions .ux-action-button {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 0 12rpx;
+}
+
+.address-head {
+  align-items: flex-start;
+}
+
+.address-copy {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .address-name {

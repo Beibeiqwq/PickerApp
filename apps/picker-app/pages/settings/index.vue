@@ -1,97 +1,92 @@
 <template>
   <UxShell title="应用设置" active-tab="profile" show-back>
     <view class="ux-content">
-      <view class="ux-split-layout">
-        <view class="ux-split-panel">
-          <view class="ux-card">
-            <text class="ux-section-title">通知与隐私</text>
-            <view class="setting-row">
-              <view>
-                <text class="setting-title">消息通知</text>
-                <text class="setting-desc">接收小车告警、扣费和系统消息</text>
-              </view>
-              <switch :checked="settings.notificationsEnabled" color="#0f8f99" @change="setBool('notificationsEnabled', $event)" />
+      <view class="ux-grid-two">
+        <view class="ux-card">
+          <text class="ux-section-title">通知与隐私</text>
+          <view class="setting-row">
+            <view class="setting-copy">
+              <text class="setting-title">消息通知</text>
+              <text class="setting-desc">接收小车告警、扣费和系统消息</text>
             </view>
-            <!-- #ifdef MP-WEIXIN -->
-            <view class="setting-row">
-              <view class="setting-copy">
-                <text class="setting-title">微信服务通知</text>
-                <text class="setting-desc">{{ subscriptionSummary }}</text>
-              </view>
-              <picker v-if="wechatTemplates.length" :range="wechatTemplates" range-key="title" :value="templateIndex" @change="selectTemplate">
-                <view class="subscription-picker">
-                  <text>{{ wechatTemplates[templateIndex]?.title }}</text>
-                  <UxIcon name="chevron-right" :size="24" />
-                </view>
-              </picker>
-              <button
-                class="subscribe-button"
-                :loading="subscribing"
-                :disabled="subscribing || !wechatConfigured || !wechatTemplates.length"
-                @click="subscribeWechat"
-              >
-                <UxIcon name="bell" :size="26" />
-                <text>订阅</text>
-              </button>
+            <switch :checked="settings.notificationsEnabled" color="#0f8f99" @change="setBool('notificationsEnabled', $event)" />
+          </view>
+          <!-- #ifdef MP-WEIXIN -->
+          <view class="setting-row">
+            <view class="setting-copy">
+              <text class="setting-title">微信服务通知</text>
+              <text class="setting-desc">{{ subscriptionSummary }}</text>
             </view>
-            <!-- #endif -->
-            <!-- #ifdef APP-PLUS -->
-            <view class="setting-row">
-              <view class="setting-copy">
-                <text class="setting-title">App 系统通知</text>
-                <text class="setting-desc">{{ appPushSummary }}</text>
+            <picker v-if="wechatTemplates.length" :range="wechatTemplates" range-key="title" :value="templateIndex" @change="selectTemplate">
+              <view class="subscription-picker">
+                <text>{{ wechatTemplates[templateIndex]?.title }}</text>
+                <UxIcon name="chevron-right" :size="24" />
               </view>
-              <button class="subscribe-button" :loading="appPushBusy" :disabled="appPushBusy" @click="enableAppPush">
-                {{ appPushStatus?.permission?.granted === false ? '去设置' : '重新绑定' }}
-              </button>
+            </picker>
+            <button
+              class="subscribe-button"
+              :loading="subscribing"
+              :disabled="subscribing || !wechatConfigured || !wechatTemplates.length"
+              @click="subscribeWechat"
+            >
+              <UxIcon name="bell" :size="26" />
+              <text>订阅</text>
+            </button>
+          </view>
+          <!-- #endif -->
+          <!-- #ifdef APP-PLUS -->
+          <view class="setting-row">
+            <view class="setting-copy">
+              <text class="setting-title">App 系统通知</text>
+              <text class="setting-desc">{{ appPushSummary }}</text>
             </view>
-            <!-- #endif -->
-            <!-- #ifdef H5 -->
-            <view class="setting-row">
-              <view class="setting-copy">
-                <text class="setting-title">网页提醒</text>
-                <text class="setting-desc">新消息通过站内通知显示</text>
-              </view>
+            <button class="subscribe-button" :loading="appPushBusy" :disabled="appPushBusy" @click="enableAppPush">
+              {{ appPushStatus?.permission?.granted === false ? '去设置' : '重新绑定' }}
+            </button>
+          </view>
+          <!-- #endif -->
+          <!-- #ifdef H5 -->
+          <view class="setting-row">
+            <view class="setting-copy">
+              <text class="setting-title">网页提醒</text>
+              <text class="setting-desc">新消息通过站内通知显示</text>
             </view>
-            <!-- #endif -->
-            <view class="setting-row">
-              <view>
-                <text class="setting-title">隐私模式</text>
-                <text class="setting-desc">隐藏部分个人资料展示</text>
-              </view>
-              <switch :checked="settings.privacyModeEnabled" color="#0f8f99" @change="setBool('privacyModeEnabled', $event)" />
+          </view>
+          <!-- #endif -->
+          <view class="setting-row">
+            <view class="setting-copy">
+              <text class="setting-title">隐私模式</text>
+              <text class="setting-desc">隐藏部分个人资料展示</text>
             </view>
+            <switch :checked="settings.privacyModeEnabled" color="#0f8f99" @change="setBool('privacyModeEnabled', $event)" />
           </view>
         </view>
-        <view class="ux-split-panel">
-          <view class="ux-card">
-            <text class="ux-section-title">偏好</text>
-            <picker :range="languageLabels" :value="languageIndex" @change="setLanguage">
-              <view class="picker-row">
-                <text>语言</text>
-                <view class="picker-value">
-                  <text>{{ languageLabels[languageIndex] }}</text>
-                  <UxIcon name="chevron-right" :size="28" />
-                </view>
+        <view class="ux-card">
+          <text class="ux-section-title">偏好</text>
+          <picker :range="languageLabels" :value="languageIndex" @change="setLanguage">
+            <view class="picker-row">
+              <text>语言</text>
+              <view class="picker-value">
+                <text>{{ languageLabels[languageIndex] }}</text>
+                <UxIcon name="chevron-right" :size="28" />
               </view>
-            </picker>
-            <picker :range="themeLabels" :value="themeIndex" @change="setTheme">
-              <view class="picker-row">
-                <text>主题</text>
-                <view class="picker-value">
-                  <text>{{ themeLabels[themeIndex] }}</text>
-                  <UxIcon name="chevron-right" :size="28" />
-                </view>
+            </view>
+          </picker>
+          <picker :range="themeLabels" :value="themeIndex" @change="setTheme">
+            <view class="picker-row">
+              <text>主题</text>
+              <view class="picker-value">
+                <text>{{ themeLabels[themeIndex] }}</text>
+                <UxIcon name="chevron-right" :size="28" />
               </view>
-            </picker>
-          </view>
-
-          <button class="ux-action-button" :loading="saving" @click="saveSettings">
-            <UxIcon name="check" :size="30" />
-            <text>保存设置</text>
-          </button>
+            </view>
+          </picker>
         </view>
       </view>
+      <button class="ux-action-button ux-content-action" :loading="saving" @click="saveSettings">
+        <UxIcon name="check" :size="30" />
+        <text>保存设置</text>
+      </button>
     </view>
   </UxShell>
 </template>
@@ -249,7 +244,7 @@ async function saveSettings() {
 }
 </script>
 
-<style>
+<style scoped>
 .setting-row,
 .picker-row {
   min-height: 88rpx;
@@ -260,9 +255,8 @@ async function saveSettings() {
   border-top: 1rpx solid #edf1f5;
 }
 
-.setting-row:first-of-type,
-.picker-row:first-of-type {
-  border-top: 0;
+.setting-row switch {
+  flex-shrink: 0;
 }
 
 .setting-title {

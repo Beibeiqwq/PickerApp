@@ -33,7 +33,7 @@
         </view>
       </view>
 
-      <button class="ux-action-button icon-button" @click="goAdd">
+      <button class="ux-action-button icon-button ux-content-action" @click="goAdd">
         <UxIcon name="plus" :size="32" />
         <text>添加鸡房</text>
       </button>
@@ -84,7 +84,7 @@ function henhouseImage(item) {
 }
 </script>
 
-<style>
+<style scoped>
 .total-card {
   margin-bottom: 22rpx;
   padding: 28rpx;
@@ -169,9 +169,19 @@ function henhouseImage(item) {
     align-items: stretch;
   }
 
-  .henhouse-list-content .ux-grid-responsive .ux-list-image {
+  .henhouse-list-content .ux-list-body {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .henhouse-list-content .ux-list-image {
     width: 100%;
-    height: 140px;
+    height: 144px;
+  }
+
+  .henhouse-list-content .henhouse-foot {
+    margin-top: auto;
+    padding-top: 18rpx;
   }
 }
 </style>

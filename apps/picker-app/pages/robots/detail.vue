@@ -442,7 +442,7 @@ function shortTime(value) {
 }
 </script>
 
-<style>
+<style scoped>
 .studio-button {
   margin: 18rpx 0 0;
   background: #0f8f99;
@@ -491,6 +491,7 @@ function shortTime(value) {
 }
 
 .robot-title {
+  overflow-wrap: anywhere;
   flex: 1;
   min-width: 0;
   color: #172033;
@@ -670,7 +671,17 @@ function shortTime(value) {
 }
 
 .action-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18rpx;
   margin-bottom: 22rpx;
+}
+
+.action-list .ux-action-button {
+  min-width: 0;
+  margin: 0;
+  padding: 0 10rpx;
+  font-size: 26rpx;
 }
 
 .message-head {
