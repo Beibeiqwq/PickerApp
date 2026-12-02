@@ -9,6 +9,7 @@ param(
     [ValidateRange(1, 65535)]
     [int]$Port = 22,
     [string]$IdentityFile,
+    [switch]$IncludeServer,
     [switch]$PackageOnly
 )
 
@@ -22,18 +23,65 @@ function Invoke-ReleaseCommand {
     }
 }
 
-if (-not $WebDist) {
-    $project = Join-Path (Split-Path -Parent $PSScriptRoot) 'apps/picker-app'
-    $WebDist = Join-Path $project 'unpackage/dist/build/web'
-    if (-not $HBuilderCli) {
-        $editor = Get-Process -Name HBuilderX -ErrorAction SilentlyContinue | Select-Object -First 1
-        if (-not $editor -or -not $editor.Path) {
-            throw 'Start HBuilderX or provide its cli.exe using -HBuilderCli.'
-        }
-        $HBuilderCli = Join-Path (Split-Path -Parent $editor.Path) 'cli.exe'
+function Build-PickerWeb {
+    param([string]$Project, [string]$Output)
+
+    if ($HBuilderCli) {
+        Invoke-ReleaseCommand $HBuilderCli @('publish', 'web', '--project', $Project, '--webHosting', 'false')
+        return
     }
+
+    $builderDir = $env:PICKER_HBUILDERX_DIR
+    if (-not $builderDir) {
+        $editor = Get-Process -Name HBuilderX -ErrorAction SilentlyContinue | Select-Object -First 1
+        $builderDir = if ($editor.Path) { Split-Path -Parent $editor.Path } else { 'E:\Software\HBuilderX' }
+    }
+    $plugins = Join-Path $builderDir 'plugins'
+    $compiler = Join-Path $plugins 'uniapp-cli-vite'
+    $node = Join-Path $plugins 'node/node.exe'
+    $uni = Join-Path $compiler 'node_modules/@dcloudio/vite-plugin-uni/bin/uni.js'
+    if (-not (Test-Path -LiteralPath $node -PathType Leaf) -or -not (Test-Path -LiteralPath $uni -PathType Leaf)) {
+        throw 'The HBuilderX Vue 3 compiler was not found. Set PICKER_HBUILDERX_DIR or supply -HBuilderCli.'
+    }
+
+    $oldPlugins = $env:UNI_HBUILDERX_PLUGINS
+    $oldInput = $env:UNI_INPUT_DIR
+    $oldOutput = $env:UNI_OUTPUT_DIR
+    Push-Location -LiteralPath $compiler
+    try {
+        $env:UNI_HBUILDERX_PLUGINS = $plugins
+        $env:UNI_INPUT_DIR = $Project
+        $env:UNI_OUTPUT_DIR = $Output
+        Invoke-ReleaseCommand $node @($uni, 'build', '-p', 'h5')
+    } finally {
+        $env:UNI_HBUILDERX_PLUGINS = $oldPlugins
+        $env:UNI_INPUT_DIR = $oldInput
+        $env:UNI_OUTPUT_DIR = $oldOutput
+        Pop-Location
+    }
+}
+
+$repoRoot = Split-Path -Parent $PSScriptRoot
+if (-not $PackageOnly) {
+    $releasePaths = @('apps/picker-app')
+    if ($IncludeServer) {
+        $releasePaths += @('server/src', 'server/scripts', 'server/schema.sql', 'server/package.json',
+            'server/package-lock.json', 'server/uploads/uxbox/images', 'picker_studio/picker_studio_web/web')
+    }
+    $pending = git -C $repoRoot status --porcelain --untracked-files=all -- $releasePaths
+    if ($LASTEXITCODE -ne 0) {
+        throw 'Could not check Git status before publishing.'
+    }
+    if ($pending) {
+        throw "Commit the release source changes before publishing:`n$($pending -join "`n")"
+    }
+}
+
+if (-not $WebDist) {
+    $project = Join-Path $repoRoot 'apps/picker-app'
+    $WebDist = Join-Path $project 'unpackage/dist/build/web'
     $buildStarted = [DateTime]::UtcNow
-    Invoke-ReleaseCommand $HBuilderCli @('publish', 'web', '--project', $project, '--webHosting', 'false')
+    Build-PickerWeb -Project $project -Output $WebDist
     $builtIndex = Get-Item -LiteralPath (Join-Path $WebDist 'index.html')
     if ($builtIndex.LastWriteTimeUtc -lt $buildStarted.AddSeconds(-1)) {
         throw 'HBuilderX did not produce a fresh Web build.'
@@ -52,6 +100,26 @@ foreach ($asset in $assets) {
     if ($file.PSIsContainer -or $file.Length -eq 0) {
         throw "Invalid Web build asset: $asset"
     }
+}
+
+if (-not $PackageOnly -and -not $IdentityFile) {
+    $defaultKey = Join-Path ([Environment]::GetFolderPath('UserProfile')) '.ssh/pickerapp-web-deploy'
+    if (Test-Path -LiteralPath $defaultKey -PathType Leaf) {
+        $IdentityFile = $defaultKey
+    }
+}
+if ($IncludeServer) {
+    $deploy = @{
+        WebDist = $WebDist
+        Server = $Server
+        UserName = $UserName
+        Port = $Port
+        IdentityFile = $IdentityFile
+        PackageOnly = $PackageOnly
+        NonInteractive = $true
+    }
+    & (Join-Path $PSScriptRoot 'deploy-pickerapp.ps1') @deploy
+    return
 }
 
 $releaseId = '{0}-{1}' -f (Get-Date -Format 'yyyyMMdd-HHmmss'), ([guid]::NewGuid().ToString('N').Substring(0, 8))
@@ -77,12 +145,6 @@ if ($PackageOnly) {
 }
 
 $sshOptions = @('-F', 'NUL', '-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=yes', '-o', 'ConnectTimeout=10')
-if (-not $IdentityFile) {
-    $defaultKey = Join-Path ([Environment]::GetFolderPath('UserProfile')) '.ssh/pickerapp-web-deploy'
-    if (Test-Path -LiteralPath $defaultKey -PathType Leaf) {
-        $IdentityFile = $defaultKey
-    }
-}
 if ($IdentityFile) {
     $sshOptions += @('-o', 'IdentitiesOnly=yes', '-i', (Resolve-Path -LiteralPath $IdentityFile).Path)
 }

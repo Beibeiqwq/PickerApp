@@ -7,6 +7,8 @@ param(
     [ValidateRange(1, 65535)]
     [int]$Port = 22,
     [string]$WebDist,
+    [string]$IdentityFile,
+    [switch]$NonInteractive,
     [switch]$PackageOnly
 )
 
@@ -64,11 +66,20 @@ if ($PackageOnly) {
 }
 
 # Ignore local SSH aliases so the public port 22 reaches the cloud server.
+$sshOptions = @('-F', 'NUL', '-o', 'StrictHostKeyChecking=yes', '-o', 'ConnectTimeout=10')
+if ($NonInteractive) {
+    $sshOptions += @('-o', 'BatchMode=yes')
+}
+if ($IdentityFile) {
+    $sshOptions += @('-o', 'IdentitiesOnly=yes', '-i', (Resolve-Path -LiteralPath $IdentityFile).Path)
+}
 $target = "${UserName}@${Server}"
 $stage = "pickerapp-stage/$releaseId"
-Invoke-DeployCommand scp.exe @('-F', 'NUL', '-o', 'StrictHostKeyChecking=yes', '-P', "$Port",
-    $bundle, "${target}:$bundleName")
-$run = "umask 077 && cd && mkdir -p pickerapp-stage && mkdir $stage && " +
+$checksum = (Get-FileHash -Algorithm SHA256 -LiteralPath $bundle).Hash.ToLowerInvariant()
+Invoke-DeployCommand scp.exe ($sshOptions + @('-P', "$Port", $bundle, "${target}:$bundleName"))
+$run = "umask 077 && cd && printf '%s  %s\n' '$checksum' '$bundleName' | sha256sum -c - && " +
+    "mkdir -p pickerapp-stage && mkdir $stage && " +
     "tar -xzf $bundleName -C $stage && rm -- $bundleName && " +
     "flock -n -o picker-robot-server/.deploy.lock bash $stage/deploy-pickerapp.sh $releaseId"
-Invoke-DeployCommand ssh.exe @('-F', 'NUL', '-o', 'StrictHostKeyChecking=yes', '-p', "$Port", '-t', $target, $run)
+$tty = if ($NonInteractive) { '-T' } else { '-t' }
+Invoke-DeployCommand ssh.exe ($sshOptions + @('-p', "$Port", $tty, $target, $run))
