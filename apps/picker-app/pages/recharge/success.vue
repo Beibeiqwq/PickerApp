@@ -9,7 +9,6 @@ import UxGenericPage from '../../components/uxbox/UxGenericPage.vue'
 
 const amountCents = ref(0)
 const payAmountCents = ref(0)
-const bonusCents = ref(0)
 const paymentMethodText = ref('')
 const orderNo = ref('')
 const mockOrderNo = ref('')
@@ -23,7 +22,6 @@ const override = computed(() => ({
       rows: [
         ['支付方式', paymentMethodText.value || '模拟支付'],
         ['实付金额', `¥${moneyText(payAmountCents.value || amountCents.value)}`],
-        ['赠送金额', `¥${moneyText(bonusCents.value)}`],
         ['充值订单', orderNo.value || '-'],
         ['支付流水', mockOrderNo.value || '-']
       ]
@@ -41,7 +39,6 @@ const override = computed(() => ({
 onLoad((options) => {
   amountCents.value = Number(options.amountCents || 0)
   payAmountCents.value = Number(options.payAmountCents || 0)
-  bonusCents.value = Number(options.bonusCents || 0)
   paymentMethodText.value = decodeURIComponent(options.paymentMethodText || '')
   orderNo.value = decodeURIComponent(options.orderNo || '')
   mockOrderNo.value = decodeURIComponent(options.mockOrderNo || '')

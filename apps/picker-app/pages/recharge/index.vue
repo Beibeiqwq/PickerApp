@@ -18,15 +18,13 @@
             <text class="section-heading">选择充值金额</text>
             <view class="amount-grid">
               <button
-                v-for="item in quickAmounts"
-                :key="item.amount"
+                v-for="amount in quickAmounts"
+                :key="amount"
                 class="amount-card"
-                :class="{ active: selectedAmount === item.amount }"
-                @click="selectAmount(item.amount)"
+                :class="{ active: selectedAmount === amount }"
+                @click="selectAmount(amount)"
               >
-                <text class="amount-value">¥{{ item.amount }}</text>
-                <text v-if="item.bonus" class="bonus-text">赠送 ¥{{ item.bonus }}</text>
-                <text class="total-text">共 ¥{{ item.amount + item.bonus }}.00</text>
+                <text class="amount-value">¥{{ amount }}</text>
               </button>
             </view>
 
@@ -78,7 +76,6 @@
             <view class="notice-main">
               <text class="notice-title">充值说明</text>
               <text class="notice-line">充值金额将用于小车租赁费用、日常扣费和押金</text>
-              <text class="notice-line">赠送金额与充值金额同时到账</text>
               <text class="notice-line">当前为模拟支付，后续可接入真实支付网关</text>
             </view>
           </view>
@@ -95,12 +92,7 @@ import UxShell from '../../components/uxbox/UxShell.vue'
 import UxIcon from '../../components/uxbox/UxIcon.vue'
 import { createRechargeOrder, fetchProfile } from '../../services/profileApi'
 
-const quickAmounts = [
-  { amount: 100, bonus: 5 },
-  { amount: 300, bonus: 20 },
-  { amount: 500, bonus: 40 },
-  { amount: 1000, bonus: 100 }
-]
+const quickAmounts = [100, 300, 500, 1000]
 const paymentMethods = [
   { value: 'wechat', label: '微信支付', icon: 'message', desc: '模拟微信支付立即到账' },
   { value: 'alipay', label: '支付宝', icon: 'card', desc: '模拟支付宝支付立即到账' },
@@ -166,7 +158,6 @@ function goSuccess(result = {}) {
   const query = [
     `amountCents=${encodeURIComponent(result.creditCents || amountCents.value)}`,
     `payAmountCents=${encodeURIComponent(result.amountCents || amountCents.value)}`,
-    `bonusCents=${encodeURIComponent(result.bonusCents || 0)}`,
     `paymentMethod=${encodeURIComponent(result.paymentMethod || paymentMethod.value)}`,
     `paymentMethodText=${encodeURIComponent(result.paymentMethodText || paymentText(paymentMethod.value))}`,
     `orderNo=${encodeURIComponent(result.orderNo || '')}`,
@@ -246,9 +237,12 @@ function moneyText(value) {
 }
 
 .amount-card {
-  min-height: 156rpx;
+  min-height: 104rpx;
   margin: 0;
-  padding: 22rpx 14rpx;
+  padding: 16rpx 14rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   border: 1rpx solid #d7dee8;
   border-radius: 16rpx;
   background: #ffffff;
@@ -261,31 +255,11 @@ function moneyText(value) {
   background: #ecfeff;
 }
 
-.amount-value,
-.bonus-text,
-.total-text {
-  display: block;
-  text-align: center;
-}
-
 .amount-value {
   color: #0f8f99;
   font-size: 42rpx;
   font-weight: 900;
   line-height: 1.1;
-}
-
-.bonus-text {
-  margin-top: 12rpx;
-  color: #16a34a;
-  font-size: 23rpx;
-  font-weight: 800;
-}
-
-.total-text {
-  margin-top: 6rpx;
-  color: #697586;
-  font-size: 22rpx;
 }
 
 .custom-row {
