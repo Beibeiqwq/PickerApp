@@ -12,6 +12,7 @@ import { formatMoney, runBillingForUser } from '../services/billingService.js'
 import { publishVehicleStatusSnapshots } from '../ws/statusHub.js'
 import { nextOrderNo, ORDER_PREFIX } from '../services/orderService.js'
 import {
+  MESSAGE_TYPES,
   createAutomaticUserMessage,
   createConnectionExecutor,
   createDepositRefundRequestMessages,
@@ -311,12 +312,28 @@ router.get('/messages', asyncHandler(async (req, res) => {
     return res.status(403).json({ message: '无权访问该车辆' })
   }
 
+  const type = String(req.query.type || '').trim()
+  const vehicleQuery = String(req.query.vehicleQuery || '').trim().slice(0, 120)
+  const before = String(req.query.before || '').trim()
+  const limit = Math.min(50, Math.max(1, Math.trunc(Number(req.query.limit)) || 50))
+  if ((type && !MESSAGE_TYPES.includes(type)) || (before && !/^[1-9]\d{0,19}$/.test(before))) {
+    return res.status(400).json({ message: '消息筛选参数不合法' })
+  }
+
   const rows = await fetchMessagesForUser({
     customerId: req.user.customer_id,
     userId: req.user.id,
-    vehicleId
+    vehicleId,
+    type,
+    vehicleQuery,
+    before,
+    limit
   })
-  res.json({ items: rows.map(toClientMessage) })
+  const items = rows.slice(0, limit)
+  res.json({
+    items: items.map(toClientMessage),
+    nextCursor: rows.length > limit ? String(items[items.length - 1].id) : ''
+  })
 }))
 
 router.post('/messages/:id/read', asyncHandler(async (req, res) => {

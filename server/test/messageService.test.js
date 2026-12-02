@@ -214,6 +214,37 @@ test('message queries only return the current user recipient rows', async () => 
   assert.deepEqual(call.params, ['customer-1', 'user-1', 'vehicle-1'])
 })
 
+test('message category and vehicle filters apply before paging within the recipient history', async () => {
+  const capture = captureExecutor([])
+  await fetchMessagesForUser({
+    customerId: 'customer-1',
+    userId: 'user-1',
+    type: 'vehicle_alert',
+    vehicleQuery: 'SN%_!',
+    before: '51',
+    limit: 20
+  }, capture.execute)
+
+  const { sql, params } = capture.calls[0]
+  assert.match(sql, /anchor\.customer_id = m\.customer_id AND anchor\.user_id = m\.user_id/)
+  assert.match(sql, /m\.created_at < anchor\.created_at.*m\.id < anchor\.id/)
+  assert.match(sql, /m\.message_type = \?/)
+  assert.match(sql, /v\.name LIKE .*v\.sn LIKE .*m\.vehicle_id LIKE/)
+  assert.match(sql, /ORDER BY m\.created_at DESC, m\.id DESC\s+LIMIT 21/)
+  assert.deepEqual(params, ['51', 'customer-1', 'user-1', 'vehicle_alert', '%SN!%!_!!%', '%SN!%!_!!%', '%SN!%!_!!%'])
+})
+
+test('refund results are grouped with refund requests and excluded from automatic reminders', async () => {
+  const capture = captureExecutor([])
+  const scope = { customerId: 'customer-1', userId: 'user-1' }
+  await fetchMessagesForUser({ ...scope, type: 'deposit_refund_request' }, capture.execute)
+  await fetchMessagesForUser({ ...scope, type: 'automatic' }, capture.execute)
+
+  assert.match(capture.calls[0].sql, /m\.message_type = 'deposit_refund_request' OR m\.event_type IN \([^)]*'deposit_refund_approved'/)
+  assert.match(capture.calls[1].sql, /m\.event_type IS NULL OR m\.event_type NOT IN \([^)]*'deposit_refund_rejected'/)
+  assert.deepEqual(capture.calls[1].params, ['customer-1', 'user-1', 'automatic'])
+})
+
 test('marking a message read is scoped to the current recipient', async () => {
   const capture = captureExecutor({ affectedRows: 1 })
   await markMessageReadForUser('message-1', {

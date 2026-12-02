@@ -1,5 +1,8 @@
 import { query } from '../db.js'
 
+export const MESSAGE_TYPES = ['vehicle_alert', 'support_request', 'announcement', 'deposit_refund_request', 'automatic']
+const REFUND_EVENT_SQL = "('deposit_refund_requested', 'deposit_refund_approved', 'deposit_refund_rejected')"
+
 export function createConnectionExecutor(connection) {
   return async (sql, params = []) => {
     const [result] = await connection.execute(sql, params)
@@ -205,10 +208,35 @@ export async function hasFaultSupportRequest(faultId, senderUserId, execute = qu
 }
 
 export async function fetchMessagesForUser(filters, execute = query) {
-  const { customerId, userId, vehicleId = '' } = filters
-  const params = [customerId, userId]
-  const vehicleFilterSql = vehicleId ? ' AND m.vehicle_id = ?' : ''
-  if (vehicleId) params.push(vehicleId)
+  const { customerId, userId, vehicleId, type, vehicleQuery, before, limit = 50 } = filters
+  const params = before ? [before, customerId, userId] : [customerId, userId]
+  const conditions = ['m.customer_id = ?', 'm.user_id = ?']
+
+  if (vehicleId) {
+    conditions.push('m.vehicle_id = ?')
+    params.push(vehicleId)
+  }
+  if (type === 'deposit_refund_request') {
+    conditions.push(`(m.message_type = 'deposit_refund_request' OR m.event_type IN ${REFUND_EVENT_SQL})`)
+  } else if (type) {
+    conditions.push('m.message_type = ?')
+    params.push(type)
+    if (type === 'automatic') {
+      conditions.push(`(m.event_type IS NULL OR m.event_type NOT IN ${REFUND_EVENT_SQL})`)
+    }
+  }
+  if (vehicleQuery) {
+    const pattern = '%' + vehicleQuery.replace(/[!%_]/g, '!$&') + '%'
+    conditions.push("(v.name LIKE ? ESCAPE '!' OR v.sn LIKE ? ESCAPE '!' OR m.vehicle_id LIKE ? ESCAPE '!')")
+    params.push(pattern, pattern, pattern)
+  }
+
+  const cursorJoin = before ? `JOIN user_messages anchor ON anchor.id = ?
+       AND anchor.customer_id = m.customer_id AND anchor.user_id = m.user_id` : ''
+  if (before) {
+    conditions.push('(m.created_at < anchor.created_at OR (m.created_at = anchor.created_at AND m.id < anchor.id))')
+  }
+  const pageSize = Math.min(50, Math.max(1, Math.trunc(Number(limit)) || 50))
 
   return execute(
     `SELECT m.id, m.vehicle_id, m.message_type, m.fault_id, m.sender_user_id, m.event_type, m.event_key,
@@ -216,12 +244,12 @@ export async function fetchMessagesForUser(filters, execute = query) {
             v.name AS vehicle_name, v.sn AS vehicle_sn,
             sender.display_name AS sender_display_name, sender.username AS sender_username
      FROM user_messages m
-     LEFT JOIN vehicles v ON v.id = m.vehicle_id
-     LEFT JOIN users sender ON sender.id = m.sender_user_id
-     WHERE m.customer_id = ?
-       AND m.user_id = ?${vehicleFilterSql}
+     ${cursorJoin}
+     LEFT JOIN vehicles v ON v.id = m.vehicle_id AND v.customer_id = m.customer_id
+     LEFT JOIN users sender ON sender.id = m.sender_user_id AND sender.customer_id = m.customer_id
+     WHERE ${conditions.join('\n       AND ')}
      ORDER BY m.created_at DESC, m.id DESC
-     LIMIT 50`,
+     LIMIT ${pageSize + 1}`,
     params
   )
 }

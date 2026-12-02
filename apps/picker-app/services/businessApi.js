@@ -108,13 +108,21 @@ export async function removeHenhouseVehicle(henhouseId, vehicleId) {
 }
 
 export async function fetchMessages(vehicleId = '', options = {}) {
-  const query = vehicleId ? `?vehicleId=${encodeURIComponent(vehicleId)}` : ''
+  const { items } = await fetchMessagePage({ vehicleId }, options)
+  return items
+}
+
+export async function fetchMessagePage({ vehicleId, type, vehicleQuery, before, limit } = {}, options = {}) {
+  const query = Object.entries({ vehicleId, type, vehicleQuery, before, limit })
+    .filter(([, value]) => value)
+    .map(([key, value]) => `${key}=${encodeURIComponent(value)}`)
+    .join('&')
   const data = await request({
-    url: `/api/messages${query}`,
+    url: query ? `/api/messages?${query}` : '/api/messages',
     method: 'GET',
     ...options
   })
-  return data.items || []
+  return { items: data.items || [], nextCursor: data.nextCursor || '' }
 }
 
 export async function markMessageRead(id) {
