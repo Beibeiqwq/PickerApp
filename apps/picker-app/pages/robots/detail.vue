@@ -33,7 +33,7 @@
                   <text>{{ formatDate(displayVehicle.bindingStartedAt) || '-' }}</text>
                 </view>
                 <!-- #ifdef H5 -->
-                <button v-if="showStudio" class="studio-button" :disabled="openingStudio"
+                <button v-if="adminMode" class="studio-button" :disabled="openingStudio"
                   :loading="openingStudio" @click="openStudio">打开车端控制台</button>
                 <!-- #endif -->
               </view>
@@ -56,9 +56,9 @@
               <text class="ux-section-title">基础信息</text>
               <view class="ux-info-row">
                 <text class="ux-info-label">小车 ID</text>
-                <text class="ux-info-value">{{ vehicleId }}</text>
+                <VehicleId :vehicle-id="vehicleId" :show-label="false" />
               </view>
-              <view class="ux-info-row">
+              <view v-if="adminMode" class="ux-info-row">
                 <text class="ux-info-label">全局备注</text>
                 <text class="ux-info-value">{{ displayVehicle.remark || '-' }}</text>
               </view>
@@ -187,13 +187,14 @@ import { computed, ref } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import UxShell from '../../components/uxbox/UxShell.vue'
 import UxIcon from '../../components/uxbox/UxIcon.vue'
+import VehicleId from '../../components/uxbox/VehicleId.vue'
 import { getUxRobotImage, getUxRoute } from '../../data/uxbox'
 import { fetchMessages, markMessageRead } from '../../services/businessApi'
 import { useVehicleStatus } from '../../composables/useVehicleStatus'
 import { fetchVehicles } from '../../services/vehicleApi'
+import { isAdmin } from '../../stores/session'
 // #ifdef H5
 import { request } from '../../services/request'
-import { isAdmin } from '../../stores/session'
 // #endif
 
 const vehicleId = ref('')
@@ -201,13 +202,13 @@ const routeName = ref('')
 const routeHenhouseName = ref('')
 const routeHenhouseId = ref('')
 const vehicle = ref(null)
+const adminMode = ref(false)
 const { status, hasStatus } = useVehicleStatus(vehicleId)
 const messages = ref([])
 const loading = ref(false)
 const messageLoading = ref(false)
 
 // #ifdef H5
-const showStudio = ref(false)
 const openingStudio = ref(false)
 
 async function openStudio() {
@@ -315,9 +316,7 @@ onLoad((options) => {
 })
 
 onShow(() => {
-  // #ifdef H5
-  showStudio.value = isAdmin()
-  // #endif
+  adminMode.value = isAdmin()
   loadDetail()
   loadMessages()
 })

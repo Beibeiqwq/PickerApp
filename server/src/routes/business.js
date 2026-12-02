@@ -239,7 +239,7 @@ router.get('/henhouses/:id', asyncHandler(async (req, res) => {
   if (!item) return res.status(404).json({ message: '鸡房不存在' })
 
   const vehicleRows = await query(
-    `SELECT v.id, v.henhouse_id, v.name, v.sn, v.remark, v.status, v.last_online_at,
+    `SELECT v.id, v.henhouse_id, v.name, v.sn, v.status, v.last_online_at,
             s.overall_level, s.updated_at, s.status_json
      FROM vehicles v
      JOIN user_vehicles uv ON uv.vehicle_id = v.id AND uv.user_id = ?
@@ -870,7 +870,6 @@ function toClientHenhouseVehicle(row) {
     henhouseId: row.henhouse_id || '',
     name: row.name,
     sn: row.sn,
-    remark: row.remark || '',
     status: row.status,
     online,
     overallLevel: online ? (status?.overall?.level || row.overall_level || 'UNKNOWN') : 'UNKNOWN',

@@ -51,13 +51,14 @@
             <view class="robot-head">
               <view class="robot-title-block">
                 <text class="robot-title">{{ item.name || item.sn || item.id }}</text>
-                <text class="robot-subtitle">设备序列号</text>
+                <text v-if="item.sn" class="robot-subtitle">SN：{{ item.sn }}</text>
               </view>
               <text class="status-badge" :class="statusClass(item)">
                 <UxIcon :name="statusIcon(item)" :size="22" />
                 <text>{{ statusText(item) }}</text>
               </text>
             </view>
+            <VehicleId :vehicle-id="item.id" />
             <view v-if="item.henhouseName || item.henhouseId" class="robot-house">
               {{ item.henhouseName || item.henhouseId }}
             </view>
@@ -91,6 +92,7 @@ import { computed, onMounted, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import UxShell from '../../components/uxbox/UxShell.vue'
 import UxIcon from '../../components/uxbox/UxIcon.vue'
+import VehicleId from '../../components/uxbox/VehicleId.vue'
 import { getUxRobotImage, getUxRoute } from '../../data/uxbox'
 import { getCurrentUser } from '../../stores/session'
 import { fetchVehicles } from '../../services/vehicleApi'

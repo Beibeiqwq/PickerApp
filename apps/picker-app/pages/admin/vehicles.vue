@@ -50,7 +50,7 @@
         <view v-if="visibleVehicles.length" class="fleet-scroll">
           <view class="fleet-table" :class="{ 'is-table': wideWeb }" :role="wideWeb ? 'table' : undefined" aria-label="车辆列表">
             <view v-if="wideWeb" class="fleet-row fleet-head" role="row">
-              <text role="columnheader">车辆 / SN</text>
+              <text role="columnheader">车辆</text>
               <text role="columnheader">状态</text>
               <text role="columnheader">电量 / 捡蛋</text>
               <text role="columnheader">最近上报</text>
@@ -60,7 +60,8 @@
             <view v-for="vehicle in visibleVehicles" :key="vehicle.id" class="fleet-row fleet-record" :role="wideWeb ? 'row' : undefined">
               <view class="fleet-identity" :role="wideWeb ? 'cell' : undefined">
                 <text class="fleet-name">{{ vehicle.name || '未命名车辆' }}</text>
-                <text class="fleet-caption">{{ vehicle.sn || vehicle.id }}</text>
+                <text v-if="vehicle.sn" class="fleet-caption">SN：{{ vehicle.sn }}</text>
+                <VehicleId :vehicle-id="vehicle.id" />
                 <text v-if="vehicle.remark && vehicle.remark !== vehicle.name" class="fleet-caption">{{ vehicle.remark }}</text>
               </view>
               <view class="fleet-status" :role="wideWeb ? 'cell' : undefined">
@@ -102,6 +103,7 @@ import { computed, ref } from 'vue'
 import { onHide, onShow, onUnload } from '@dcloudio/uni-app'
 import UxShell from '../../components/uxbox/UxShell.vue'
 import UxIcon from '../../components/uxbox/UxIcon.vue'
+import VehicleId from '../../components/uxbox/VehicleId.vue'
 import { getUxRoute } from '../../data/uxbox'
 import { createVehicle, fetchAdminVehicles } from '../../services/adminApi'
 import { useViewport } from '../../stores/viewport'

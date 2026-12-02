@@ -24,6 +24,7 @@ const router = Router()
 router.use(authenticate)
 
 router.get('/', asyncHandler(async (req, res) => {
+  const isAdmin = req.user.role === 'admin'
   const henhouseId = String(req.query.henhouseId || '').trim()
   const unassigned = req.query.unassigned === '1' || req.query.unassigned === 'true'
   const params = [req.user.id, req.user.id, req.user.id, req.user.customer_id]
@@ -59,7 +60,7 @@ router.get('/', asyncHandler(async (req, res) => {
     sql += ' AND v.henhouse_id IS NULL'
   }
 
-  if (req.user.role !== 'admin') {
+  if (!isAdmin) {
     sql += ` AND EXISTS (
       SELECT 1 FROM user_vehicles uv
       WHERE uv.vehicle_id = v.id AND uv.user_id = ?
@@ -88,7 +89,7 @@ router.get('/', asyncHandler(async (req, res) => {
       henhouseName: row.henhouse_name || '',
       name: row.name,
       sn: row.sn,
-      remark: row.remark,
+      ...(isAdmin ? { remark: row.remark } : {}),
       userRemark: row.user_remark || '',
       status: row.status,
       online,

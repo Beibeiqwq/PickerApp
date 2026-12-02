@@ -112,6 +112,7 @@
                     </view>
                     <text class="status-badge" :class="statusClass(item)">{{ statusText(item) }}</text>
                   </view>
+                  <VehicleId :vehicle-id="item.id" />
                   <view class="robot-meta">
                     <view class="robot-meta-item">
                       <UxIcon name="battery" :size="24" />
@@ -151,6 +152,7 @@ import { computed, onMounted, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import UxShell from '../../components/uxbox/UxShell.vue'
 import UxIcon from '../../components/uxbox/UxIcon.vue'
+import VehicleId from '../../components/uxbox/VehicleId.vue'
 import { getUxRobotImage, getUxRoute, getUxWarehouseImage } from '../../data/uxbox'
 import { fetchHenhouse, removeHenhouseVehicle } from '../../services/businessApi'
 

@@ -7,7 +7,8 @@
           <view class="hero-icon"><UxIcon name="truck" :size="48" /></view>
           <view class="hero-copy">
             <text class="hero-title">{{ form.name || vehicle.name }}</text>
-            <text class="hero-sub">{{ vehicle.sn }} · {{ vehicle.id }}</text>
+            <text v-if="vehicle.sn" class="hero-sub">SN：{{ vehicle.sn }}</text>
+            <VehicleId :vehicle-id="vehicle.id" />
           </view>
           <text class="status-chip" :class="vehicle.status === 'active' ? 'active' : 'disabled'">{{ vehicle.status === 'active' ? '启用中' : '已禁用' }}</text>
         </view>
@@ -19,7 +20,7 @@
             <input v-model="form.name" class="form-input" placeholder="请输入车辆名称" />
             <text class="field-label">车辆 SN</text>
             <input :value="vehicle.sn" class="form-input disabled-input" disabled />
-            <text class="field-label">车辆备注</text>
+            <text class="field-label">全局备注</text>
             <textarea v-model="form.remark" class="form-textarea" placeholder="记录车辆位置、用途等信息" />
             <view class="status-row"><text class="field-label">车辆状态</text><switch :checked="form.status === 'active'" color="#0f8f99" @change="form.status = $event.detail.value ? 'active' : 'disabled'" /></view>
             <button class="primary-button" :loading="savingBase" @click="saveBase"><UxIcon name="check" :size="28" /><text>保存基础信息</text></button>
@@ -62,6 +63,7 @@ import { onMounted, reactive, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import UxShell from '../../components/uxbox/UxShell.vue'
 import UxIcon from '../../components/uxbox/UxIcon.vue'
+import VehicleId from '../../components/uxbox/VehicleId.vue'
 import { deleteVehicle, fetchAdminVehicles, setVehicleAuthKey, setVehicleBilling, setVehicleDeposit, updateVehicle } from '../../services/adminApi'
 
 const vehicleId = ref('')

@@ -38,7 +38,7 @@
                   <text class="status-badge" :class="statusClass(item)">{{ statusText(item) }}</text>
                 </view>
                 <text class="robot-subtitle">SN：{{ item.sn || '-' }}</text>
-                <text class="robot-subtitle">车辆 ID：{{ item.id }}</text>
+                <VehicleId :vehicle-id="item.id" />
               </view>
             </view>
 
@@ -60,9 +60,9 @@
               </view>
             </view>
 
-            <view v-if="item.remark || item.userRemark" class="remark-line">
+            <view v-if="item.userRemark" class="remark-line">
               <UxIcon name="note" :size="24" />
-              <text>{{ item.userRemark || item.remark }}</text>
+              <text>{{ item.userRemark }}</text>
             </view>
 
             <button
@@ -129,6 +129,7 @@ import { computed, ref } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import UxShell from '../../components/uxbox/UxShell.vue'
 import UxIcon from '../../components/uxbox/UxIcon.vue'
+import VehicleId from '../../components/uxbox/VehicleId.vue'
 import { getUxRobotImage, getUxRoute } from '../../data/uxbox'
 import { addHenhouseVehicle, payVehicleDeposit } from '../../services/businessApi'
 import { bindVehicleById, fetchVehicles } from '../../services/vehicleApi'
