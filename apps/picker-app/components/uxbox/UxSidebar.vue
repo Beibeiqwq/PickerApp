@@ -21,8 +21,8 @@
           v-for="item in group.items"
           :key="item.id"
           class="ux-sidebar-link"
-          :class="{ 'ux-sidebar-link-active': isCurrent(item) }"
-          :aria-current="isCurrent(item) ? 'page' : undefined"
+          :class="{ 'ux-sidebar-link-active': activeItem === item }"
+          :aria-current="activeItem === item ? 'page' : undefined"
           @click="go(item.pageId)"
         >
           <UxIcon :name="item.icon" :size="34" />
@@ -86,14 +86,18 @@ const parents = {
   'pages/recharge/success': 'top_up_account'
 }
 
-function isCurrent(item) {
+const activeItem = computed(() => {
+  const items = groups.value.flatMap((group) => group.items)
   const route = '/' + props.currentRoute
-  const parent = parents[props.currentRoute]
+  const exact = items.find((item) => getUxRoute(item.pageId) === route)
+  if (exact) return exact
+
+  let parent = parents[props.currentRoute]
   if (admin.value && (route === getUxRoute('picker_robot_list') || parent === 'picker_robot_list')) {
-    return item.pageId === 'admin_vehicles'
+    parent = 'admin_vehicles'
   }
-  return route === getUxRoute(item.pageId) || parent === item.pageId
-}
+  return items.find((item) => item.pageId === parent)
+})
 
 function go(pageId) {
   const url = getUxRoute(pageId)
