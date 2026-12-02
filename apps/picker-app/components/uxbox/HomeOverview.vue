@@ -1,19 +1,18 @@
 <template>
-  <view class="admin-overview">
+  <view>
     <view class="overview-header">
-      <text class="ux-section-title">运营概览</text>
+      <text class="ux-section-title">{{ title }}</text>
       <button class="overview-refresh" :disabled="loading" :loading="loading" @click="$emit('refresh')">刷新</button>
     </view>
 
     <view class="overview-grid">
-      <button class="overview-card" @click="$emit('navigate', 'admin_users')">
-        <view class="overview-label"><UxIcon name="user" :size="30" /><text>活跃账号</text></view>
-        <text class="overview-value">{{ summary ? summary.activeUserCount : '—' }}</text>
-      </button>
-      <button class="overview-card" @click="$emit('navigate', 'admin_vehicles')">
-        <view class="overview-label"><UxIcon name="truck" :size="30" /><text>车辆总数</text></view>
-        <text class="overview-value">{{ vehicleStats ? vehicleStats.total : '—' }}</text>
-        <view v-if="vehicleStats" class="overview-vehicle">
+      <button v-for="card in cards" :key="card.label" class="overview-card" @click="$emit('navigate', card.pageId)">
+        <view class="overview-label">
+          <UxIcon :name="card.icon" :size="30" />
+          <text>{{ card.label }}</text>
+        </view>
+        <text class="overview-value">{{ card.value ?? '—' }}</text>
+        <view v-if="card.showOnline && vehicleStats" class="overview-vehicle">
           <view class="overview-track" aria-hidden="true">
             <view class="overview-online" :style="{ width: onlinePercent + '%' }"></view>
           </view>
@@ -24,14 +23,6 @@
           </view>
         </view>
       </button>
-      <button class="overview-card" @click="$emit('navigate', 'admin_transactions')">
-        <view class="overview-label"><UxIcon name="wallet" :size="30" /><text>累计充值</text></view>
-        <text class="overview-value">{{ summary ? '¥' + adminMoney(summary.totalRechargeCents) : '—' }}</text>
-      </button>
-      <button class="overview-card" @click="$emit('navigate', 'admin_deposit_refunds')">
-        <view class="overview-label"><UxIcon name="check" :size="30" /><text>待退押审核</text></view>
-        <text class="overview-value">{{ summary ? summary.pendingRefundCount : '—' }}</text>
-      </button>
     </view>
     <text v-if="failed && !loading" class="overview-error">部分统计加载失败，请刷新重试。</text>
   </view>
@@ -39,11 +30,11 @@
 
 <script setup>
 import { computed } from 'vue'
-import { adminMoney } from '../../utils/adminDisplay'
 import UxIcon from './UxIcon.vue'
 
 const props = defineProps({
-  summary: { type: Object, default: null },
+  title: { type: String, required: true },
+  cards: { type: Array, required: true },
   vehicleStats: { type: Object, default: null },
   loading: Boolean,
   failed: Boolean

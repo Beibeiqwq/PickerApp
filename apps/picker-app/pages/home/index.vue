@@ -23,12 +23,13 @@
     </view>
 
     <view class="ux-content">
-      <view v-if="adminMode" class="home-admin-overview">
-        <AdminOverview
-          :summary="adminSummary"
+      <view class="home-overview">
+        <HomeOverview
+          :title="adminMode ? '运营概览' : '鸡房与小车概览'"
+          :cards="overviewCards"
           :vehicle-stats="vehicleStats"
           :loading="loading"
-          :failed="adminLoadFailed"
+          :failed="overviewLoadFailed"
           @refresh="loadHomeData"
           @navigate="goPage"
         />
@@ -84,6 +85,7 @@
         </view>
 
         <view v-if="loading" class="empty-card">正在加载后端数据...</view>
+        <view v-else-if="!henhouses" class="empty-card">鸡房数据加载失败，请刷新重试</view>
         <view v-else-if="henhouses.length === 0" class="empty-card">暂无鸡房数据</view>
         <view v-else class="ux-grid-responsive">
           <view
@@ -116,7 +118,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
-import AdminOverview from '../../components/uxbox/AdminOverview.vue'
+import HomeOverview from '../../components/uxbox/HomeOverview.vue'
 import UxShell from '../../components/uxbox/UxShell.vue'
 import UxIcon from '../../components/uxbox/UxIcon.vue'
 import {
@@ -130,6 +132,8 @@ import { getCurrentUser } from '../../stores/session'
 import { fetchAdminDashboard, fetchAdminVehicles } from '../../services/adminApi'
 import { fetchHenhouses } from '../../services/businessApi'
 import { fetchProfile } from '../../services/profileApi'
+import { fetchVehicles } from '../../services/vehicleApi'
+import { adminMoney } from '../../utils/adminDisplay'
 import { adminVehicleStats } from '../../utils/adminVehicle'
 
 const balanceCents = ref(0)
@@ -137,11 +141,38 @@ const profile = ref(getCurrentUser() || {})
 const vehicles = ref([])
 const vehicleStats = ref(null)
 const adminSummary = ref(null)
-const adminLoadFailed = ref(false)
-const henhouses = ref([])
+const overviewLoadFailed = ref(false)
+const henhouses = ref(null)
 const loading = ref(false)
 const displayName = computed(() => profile.value?.displayName || profile.value?.username || '用户')
 const adminMode = computed(() => profile.value?.role === 'admin')
+const overviewCards = computed(() => {
+  const total = vehicleStats.value?.total
+  if (adminMode.value) {
+    const summary = adminSummary.value
+    return [
+      { label: '活跃账号', value: summary?.activeUserCount, pageId: 'admin_users', icon: 'user' },
+      { label: '车辆总数', value: total, pageId: 'admin_vehicles', icon: 'truck', showOnline: true },
+      { label: '累计充值', value: summary ? `¥${adminMoney(summary.totalRechargeCents)}` : null, pageId: 'admin_transactions', icon: 'wallet' },
+      { label: '待退押审核', value: summary?.pendingRefundCount, pageId: 'admin_deposit_refunds', icon: 'check' }
+    ]
+  }
+
+  const unassigned = vehicleStats.value
+    ? vehicles.value.filter((vehicle) => !vehicle.henhouseId).length
+    : null
+  const needsAttention = vehicleStats.value
+    ? vehicles.value.filter((vehicle) =>
+        ['WARN', 'ERROR'].includes(vehicle.overallLevel) || vehicle.billingBlocked || vehicle.depositBlocked
+      ).length
+    : null
+  return [
+    { label: '鸡房总数', value: henhouses.value?.length, pageId: 'henhouse_management', icon: 'house' },
+    { label: '绑定小车', value: total, pageId: 'picker_robot_list', icon: 'bot', showOnline: true },
+    { label: '未加入鸡房的小车', value: unassigned, pageId: 'picker_robot_list', icon: 'location' },
+    { label: '需关注小车', value: needsAttention, pageId: 'picker_robot_list', icon: 'alert' }
+  ]
+})
 const quickActions = computed(() => {
   if (adminMode.value) {
     return UX_ADMIN_FUNCTIONS
@@ -160,27 +191,30 @@ onShow(loadHomeData)
 async function loadHomeData() {
   if (loading.value) return
   loading.value = true
-  adminLoadFailed.value = false
+  overviewLoadFailed.value = false
   try {
     const profileData = await fetchProfile()
     profile.value = profileData || profile.value
     balanceCents.value = Number(profileData?.balanceCents || 0)
 
-    if (profileData?.role === 'admin') {
+    if (adminMode.value) {
       const [summaryResult, vehicleResult] = await Promise.allSettled([fetchAdminDashboard(), fetchAdminVehicles()])
       adminSummary.value = summaryResult.status === 'fulfilled' ? summaryResult.value : null
       const allVehicles = vehicleResult.status === 'fulfilled' ? vehicleResult.value : null
       vehicleStats.value = allVehicles ? adminVehicleStats(allVehicles) : null
       vehicles.value = allVehicles?.filter((vehicle) => vehicle.status !== 'disabled') || []
-      adminLoadFailed.value = summaryResult.status === 'rejected' || vehicleResult.status === 'rejected'
-      henhouses.value = []
+      overviewLoadFailed.value = summaryResult.status === 'rejected' || vehicleResult.status === 'rejected'
+      henhouses.value = null
     } else {
-      const henhouseData = await fetchHenhouses()
-      henhouses.value = henhouseData.items || []
-      vehicles.value = []
+      const [henhouseResult, vehicleResult] = await Promise.allSettled([fetchHenhouses(), fetchVehicles()])
+      henhouses.value = henhouseResult.status === 'fulfilled' ? henhouseResult.value.items : null
+      const vehicleData = vehicleResult.status === 'fulfilled' ? vehicleResult.value : null
+      vehicleStats.value = vehicleData?.stats || null
+      vehicles.value = vehicleData?.items || []
+      overviewLoadFailed.value = henhouseResult.status === 'rejected' || vehicleResult.status === 'rejected'
     }
   } catch (error) {
-    if (adminMode.value) adminLoadFailed.value = true
+    overviewLoadFailed.value = true
     uni.showToast({ title: error.message || '加载失败', icon: 'none' })
   } finally {
     loading.value = false
@@ -239,7 +273,7 @@ function goSettings() {
   height: auto;
 }
 
-.home-admin-overview {
+.home-overview {
   margin-bottom: 24px;
 }
 
