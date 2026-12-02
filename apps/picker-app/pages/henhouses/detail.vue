@@ -107,12 +107,12 @@
                 <view class="robot-main">
                   <view class="robot-top">
                     <view class="robot-title-block">
-                      <text class="robot-title">{{ item.name || item.sn || item.id }}</text>
+                      <text class="robot-title">{{ item.name || item.sn || '未命名小车' }}</text>
                       <text class="robot-subtitle">设备序列号：{{ item.sn || '-' }}</text>
                     </view>
                     <text class="status-badge" :class="statusClass(item)">{{ statusText(item) }}</text>
                   </view>
-                  <VehicleId :vehicle-id="item.id" />
+                  <VehicleId v-if="item.bindingCode" :vehicle-id="item.bindingCode" label="绑定码" />
                   <view class="robot-meta">
                     <view class="robot-meta-item">
                       <UxIcon name="battery" :size="24" />
@@ -148,8 +148,8 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
-import { onLoad } from '@dcloudio/uni-app'
+import { computed, ref } from 'vue'
+import { onLoad, onShow } from '@dcloudio/uni-app'
 import UxShell from '../../components/uxbox/UxShell.vue'
 import UxIcon from '../../components/uxbox/UxIcon.vue'
 import VehicleId from '../../components/uxbox/VehicleId.vue'
@@ -179,7 +179,7 @@ onLoad((options) => {
   id.value = options.id || ''
 })
 
-onMounted(loadDetail)
+onShow(loadDetail)
 
 async function loadDetail() {
   if (!id.value) return
@@ -210,7 +210,7 @@ function goAddRobot() {
 function goRobotDetail(item) {
   const query = [
     `vehicleId=${encodeURIComponent(item.id)}`,
-    `name=${encodeURIComponent(item.name || item.sn || item.id)}`,
+    `name=${encodeURIComponent(item.name || item.sn || '小车')}`,
     `henhouseId=${encodeURIComponent(henhouse.value?.id || item.henhouseId || '')}`,
     `henhouseName=${encodeURIComponent(henhouse.value?.name || '')}`
   ]
@@ -225,7 +225,7 @@ function robotImage(item) {
 
 function handleRemoveRobot(item) {
   if (!id.value || !item?.id) return
-  const name = item.name || item.sn || item.id
+  const name = item.name || item.sn || '小车'
   uni.showModal({
     title: '移出小车',
     content: `确定将 ${name} 从当前鸡房移出吗？小车仍保留在你的账号名下。`,

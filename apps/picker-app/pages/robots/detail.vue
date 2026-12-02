@@ -5,7 +5,7 @@
         <view class="ux-result-icon">
           <UxIcon name="alert" :size="44" />
         </view>
-        <text class="ux-summary-title">缺少小车 ID</text>
+        <text class="ux-summary-title">请选择小车</text>
         <text class="ux-summary-value">-</text>
         <text class="ux-summary-desc">请从小车列表进入详情页。</text>
       </view>
@@ -17,7 +17,7 @@
               <image class="robot-cover" :src="robotImage" mode="aspectFill" />
               <view class="robot-info">
                 <view class="ux-between">
-                  <text class="robot-title">{{ displayVehicle.name || displayVehicle.sn || vehicleId }}</text>
+                  <text class="robot-title">{{ displayVehicle.name || displayVehicle.sn || '小车' }}</text>
                   <text class="status-badge" :class="statusClass">{{ statusText }}</text>
                 </view>
                 <view class="detail-row">
@@ -54,9 +54,14 @@
 
             <view class="ux-card">
               <text class="ux-section-title">基础信息</text>
-              <view class="ux-info-row">
+              <view v-if="adminMode" class="ux-info-row">
                 <text class="ux-info-label">小车 ID</text>
                 <VehicleId :vehicle-id="vehicleId" :show-label="false" />
+              </view>
+              <view v-else class="ux-info-row">
+                <text class="ux-info-label">绑定码</text>
+                <VehicleId v-if="displayVehicle.bindingCode" :vehicle-id="displayVehicle.bindingCode" label="绑定码" :show-label="false" />
+                <text v-else class="ux-info-value">{{ loading ? '加载中' : '未发放' }}</text>
               </view>
               <view v-if="adminMode" class="ux-info-row">
                 <text class="ux-info-label">全局备注</text>

@@ -34,7 +34,7 @@
         >
           <view class="card-head">
             <view class="card-title-block">
-              <text class="rental-title">{{ item.sn || item.name || item.id }}</text>
+              <text class="rental-title">{{ item.sn || item.name || '小车' }}</text>
               <text class="rental-desc">{{ feeText(item) }}</text>
             </view>
             <text class="rental-badge" :class="rentalStatusClass(item)">
@@ -256,7 +256,7 @@ function goBackToDetail() {
     return
   }
   uni.navigateTo({
-    url: `${getUxRoute('picker_robot_details')}?vehicleId=${target.id}&name=${encodeURIComponent(target.name || target.sn || target.id)}`
+    url: `${getUxRoute('picker_robot_details')}?vehicleId=${target.id}&name=${encodeURIComponent(target.name || target.sn || '小车')}`
   })
 }
 </script>

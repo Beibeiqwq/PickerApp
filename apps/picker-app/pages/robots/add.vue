@@ -34,11 +34,11 @@
               <image class="robot-avatar" :src="robotImage(item)" mode="aspectFill" />
               <view class="robot-main">
                 <view class="robot-title-row">
-                  <text class="robot-title">{{ item.name || item.sn || item.id }}</text>
+                  <text class="robot-title">{{ item.name || item.sn || '未命名小车' }}</text>
                   <text class="status-badge" :class="statusClass(item)">{{ statusText(item) }}</text>
                 </view>
                 <text class="robot-subtitle">SN：{{ item.sn || '-' }}</text>
-                <VehicleId :vehicle-id="item.id" />
+                <VehicleId v-if="item.bindingCode" :vehicle-id="item.bindingCode" label="绑定码" />
               </view>
             </view>
 
@@ -85,17 +85,17 @@
             <UxIcon name="bot" :size="34" />
             <text class="ux-section-title">小车信息</text>
           </view>
-          <text class="ux-section-desc">输入后端车辆 ID 后绑定到当前账号。</text>
+          <text class="ux-section-desc">输入管理员发放的绑定码，将小车绑定到当前账号。</text>
 
           <view class="ux-field">
             <view class="ux-label">
               <UxIcon name="hash" :size="28" />
-              <text>车辆 ID</text>
+              <text>绑定码</text>
             </view>
             <input
-              v-model="vehicleId"
+              v-model="bindingCode"
               class="ux-input"
-              placeholder="请输入车辆 ID"
+              placeholder="请输入绑定码"
               confirm-type="done"
               @confirm="handleBind"
             />
@@ -132,9 +132,9 @@ import UxIcon from '../../components/uxbox/UxIcon.vue'
 import VehicleId from '../../components/uxbox/VehicleId.vue'
 import { getUxRobotImage, getUxRoute } from '../../data/uxbox'
 import { addHenhouseVehicle, payVehicleDeposit } from '../../services/businessApi'
-import { bindVehicleById, fetchVehicles } from '../../services/vehicleApi'
+import { bindVehicleByCode, fetchVehicles } from '../../services/vehicleApi'
 
-const vehicleId = ref('')
+const bindingCode = ref('')
 const leaseExpiresDate = ref('')
 const henhouseId = ref('')
 const henhouseName = ref('')
@@ -186,17 +186,17 @@ async function handleAddToHenhouse(item) {
 }
 
 async function handleBind() {
-  const id = vehicleId.value.trim()
-  if (!id) {
-    uni.showToast({ title: '请输入车辆 ID', icon: 'none' })
+  if (binding.value) return
+  const code = bindingCode.value.trim()
+  if (!code) {
+    uni.showToast({ title: '请输入绑定码', icon: 'none' })
     return
   }
 
   binding.value = true
   try {
-    const result = await bindVehicleById(id, leaseExpiresDate.value)
-    const vehicle = result.vehicle || { id }
-    handleBindSuccess(vehicle)
+    const result = await bindVehicleByCode(code, leaseExpiresDate.value)
+    handleBindSuccess(result.vehicle)
   } catch (error) {
     uni.showToast({ title: error.message || '绑定失败', icon: 'none' })
   } finally {
@@ -205,7 +205,7 @@ async function handleBind() {
 }
 
 function handleBindSuccess(vehicle) {
-  const detailUrl = `${getUxRoute('picker_robot_details')}?vehicleId=${vehicle.id}&name=${encodeURIComponent(vehicle.name || vehicle.sn || vehicle.id)}`
+  const detailUrl = `${getUxRoute('picker_robot_details')}?vehicleId=${encodeURIComponent(vehicle.id)}&name=${encodeURIComponent(vehicle.name || vehicle.sn || '小车')}`
   if (!vehicle.depositBlocked) {
     uni.showToast({ title: '绑定成功', icon: 'success' })
     uni.redirectTo({ url: detailUrl })

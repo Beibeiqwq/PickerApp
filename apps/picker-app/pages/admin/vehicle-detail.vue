@@ -15,6 +15,16 @@
 
         <view class="ux-grid-two">
           <view class="section-card">
+            <view class="section-heading"><text class="section-title">绑定码发放</text></view>
+            <text class="row-note">将绑定码复制发给用户，用户可在「我的小车」中绑定车辆。</text>
+            <VehicleId v-if="vehicle.bindingCode" :vehicle-id="vehicle.bindingCode" label="绑定码" />
+            <text v-else class="field-label">尚未发放绑定码</text>
+            <button class="secondary-button" :loading="issuingCode" :disabled="issuingCode" @click="confirmIssueBindingCode">
+              {{ vehicle.bindingCode ? '重新发放绑定码' : '发放绑定码' }}
+            </button>
+          </view>
+
+          <view class="section-card">
             <view class="section-heading"><text class="section-title">基础信息</text><text class="section-note">车辆名称和备注</text></view>
             <text class="field-label">车辆名称</text>
             <input v-model="form.name" class="form-input" placeholder="请输入车辆名称" />
@@ -64,7 +74,7 @@ import { onLoad } from '@dcloudio/uni-app'
 import UxShell from '../../components/uxbox/UxShell.vue'
 import UxIcon from '../../components/uxbox/UxIcon.vue'
 import VehicleId from '../../components/uxbox/VehicleId.vue'
-import { deleteVehicle, fetchAdminVehicles, setVehicleAuthKey, setVehicleBilling, setVehicleDeposit, updateVehicle } from '../../services/adminApi'
+import { deleteVehicle, fetchAdminVehicles, issueVehicleBindingCode, setVehicleAuthKey, setVehicleBilling, setVehicleDeposit, updateVehicle } from '../../services/adminApi'
 
 const vehicleId = ref('')
 const vehicle = ref(null)
@@ -73,6 +83,7 @@ const savingBase = ref(false)
 const savingBilling = ref(false)
 const savingDeposit = ref(false)
 const savingKey = ref(false)
+const issuingCode = ref(false)
 const deleting = ref(false)
 const secret = ref('')
 const form = reactive({ name: '', remark: '', status: 'active' })
@@ -103,6 +114,36 @@ async function saveBase() { await runSave('基础信息已保存', setSaving('ba
 async function saveBilling() { const amountCents = yuanToCents(billing.amountYuan); if (amountCents < 0) return toast('扣费金额不合法'); await runSave('扣费设置已保存', setSaving('billing'), () => setVehicleBilling(vehicleId.value, { amountCents, enabled: billing.enabled })) }
 async function saveDeposit() { const amountCents = yuanToCents(deposit.amountYuan); if (amountCents < 0) return toast('押金金额不合法'); await runSave('押金设置已保存', setSaving('deposit'), () => setVehicleDeposit(vehicleId.value, { amountCents, remark: deposit.remark })) }
 async function saveKey() { if (!secret.value) return toast('请输入新的上报密钥'); await runSave('上报密钥已更新', setSaving('key'), () => setVehicleAuthKey(vehicleId.value, secret.value), () => { secret.value = '' }) }
+
+function confirmIssueBindingCode() {
+  if (issuingCode.value) return
+  if (!vehicle.value.bindingCode) {
+    generateBindingCode()
+    return
+  }
+  uni.showModal({
+    title: '重新发放绑定码',
+    content: '新绑定码生效后，旧码立即失效。已绑定用户可以继续使用车辆。',
+    confirmText: '重新发放',
+    success: ({ confirm }) => {
+      if (confirm) generateBindingCode()
+    }
+  })
+}
+
+async function generateBindingCode() {
+  if (issuingCode.value) return
+  issuingCode.value = true
+  try {
+    const { bindingCode } = await issueVehicleBindingCode(vehicleId.value)
+    vehicle.value.bindingCode = bindingCode
+    toast('绑定码已生成', 'success')
+  } catch (error) {
+    toast(error.message || '发放失败')
+  } finally {
+    issuingCode.value = false
+  }
+}
 
 function setSaving(type) { return type === 'base' ? (value) => { savingBase.value = value } : type === 'billing' ? (value) => { savingBilling.value = value } : type === 'deposit' ? (value) => { savingDeposit.value = value } : (value) => { savingKey.value = value } }
 async function runSave(message, setBusy, action, after = () => {}) { setBusy(true); try { await action(); after(); toast(message, 'success'); await loadVehicle() } catch (error) { toast(error.message || '保存失败') } finally { setBusy(false) } }

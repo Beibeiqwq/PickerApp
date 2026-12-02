@@ -10,8 +10,8 @@
             <view class="ux-deposit-card ux-deposit-card-main">
               <view class="ux-deposit-head">
                 <view class="ux-deposit-name">
-                  <text class="ux-deposit-title">{{ item.vehicleName || item.vehicleId }}</text>
-                  <text class="ux-deposit-subtitle">{{ item.vehicleSn || item.vehicleId }}</text>
+                  <text class="ux-deposit-title">{{ item.vehicleName || '小车' }}</text>
+                  <text class="ux-deposit-subtitle">{{ item.vehicleSn || '—' }}</text>
                 </view>
                 <view class="ux-deposit-status" :class="statusClass(item.status)">
                   <UxIcon :name="statusIcon(item.status)" :size="26" />
@@ -266,7 +266,7 @@ function depositNotice(item) {
 function handlePay(item) {
   uni.showModal({
     title: '缴纳押金',
-    content: `将从账户余额扣除 ¥${moneyText(pendingCents(item))}，用于 ${item.vehicleName || item.vehicleId} 的押金。`,
+    content: `将从账户余额扣除 ¥${moneyText(pendingCents(item))}，用于 ${item.vehicleName || '小车'} 的押金。`,
     confirmText: '缴纳',
     confirmColor: '#0f8f99',
     success: async (res) => {
@@ -289,7 +289,7 @@ function handlePay(item) {
 function handleRefund(item) {
   uni.showModal({
     title: '申请退还押金',
-    content: `确认申请退还 ${item.vehicleName || item.vehicleId} 的押金 ¥${moneyText(item.paidCents)}？提交后将等待管理员审核。`,
+    content: `确认申请退还 ${item.vehicleName || '小车'} 的押金 ¥${moneyText(item.paidCents)}？提交后将等待管理员审核。`,
     confirmText: '提交申请',
     confirmColor: '#0f8f99',
     success: async (res) => {

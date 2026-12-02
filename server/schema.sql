@@ -46,6 +46,8 @@ CREATE TABLE IF NOT EXISTS henhouses (
 
 CREATE TABLE IF NOT EXISTS vehicles (
   id CHAR(36) PRIMARY KEY,
+  public_id CHAR(34) NULL,
+  binding_code CHAR(24) NULL,
   customer_id CHAR(36) NOT NULL,
   henhouse_id CHAR(36) NULL,
   name VARCHAR(120) NOT NULL,
@@ -56,6 +58,8 @@ CREATE TABLE IF NOT EXISTS vehicles (
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   UNIQUE KEY uk_vehicles_sn (sn),
+  UNIQUE KEY uk_vehicles_public_id (public_id),
+  UNIQUE KEY uk_vehicles_binding_code (binding_code),
   KEY idx_vehicles_customer (customer_id),
   KEY idx_vehicles_henhouse (henhouse_id),
   CONSTRAINT fk_vehicles_customer FOREIGN KEY (customer_id) REFERENCES customers(id),

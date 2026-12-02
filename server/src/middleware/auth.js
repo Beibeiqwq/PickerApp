@@ -71,7 +71,22 @@ export async function canAccessVehicle(user, vehicleId) {
 }
 
 export const requireVehicleAccess = asyncHandler(async (req, res, next) => {
-  const ok = await canAccessVehicle(req.user, req.params.vehicleId)
-  if (!ok) return res.status(403).json({ message: '无权访问该车辆' })
+  req.vehicleId = await resolveVehicleAccess(req.user, req.params.vehicleId)
+  if (!req.vehicleId) return res.status(403).json({ message: '无权访问该车辆' })
   next()
 })
+
+export async function resolveVehicleAccess(user, reference) {
+  if (!user || !reference) return null
+  if (user.role === 'admin') return (await canAccessVehicle(user, reference)) ? reference : null
+
+  const rows = await query(
+    `SELECT v.id
+     FROM user_vehicles uv
+     JOIN vehicles v ON v.id = uv.vehicle_id
+     WHERE uv.user_id = ? AND v.public_id = ? AND v.customer_id = ? AND v.status != 'disabled'
+     LIMIT 1`,
+    [user.id, reference, user.customer_id]
+  )
+  return rows[0]?.id || null
+}

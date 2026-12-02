@@ -129,8 +129,8 @@ const currentVehicle = computed(() => {
     sn: ''
   }
 })
-const vehicleSnText = computed(() => currentVehicle.value.sn || currentVehicle.value.id || '-')
-const vehicleBadgeText = computed(() => currentVehicle.value.name || currentVehicle.value.id || '-')
+const vehicleSnText = computed(() => currentVehicle.value.sn || '-')
+const vehicleBadgeText = computed(() => currentVehicle.value.name || '-')
 const monthFeeCents = computed(() => feeItems.value.reduce((sum, item) => {
   return isCurrentMonth(item.createdAt) ? sum + Math.abs(Number(item.amountCents || 0)) : sum
 }, 0))

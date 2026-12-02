@@ -82,7 +82,9 @@ export async function runWechatPushScan(limit = 20) {
   const scanLimit = normalizeScanLimit(limit)
 
   const messages = await query(
-    `SELECT m.id, m.user_id, m.vehicle_id, m.message_type, m.fault_id,
+    `SELECT m.id, m.user_id,
+            CASE WHEN u.role = 'admin' THEN m.vehicle_id ELSE v.public_id END AS vehicle_id,
+            m.message_type, m.fault_id,
             m.event_type, m.event_key, m.title, m.content, m.created_at,
             m.wechat_push_attempts,
             u.wechat_openid,
@@ -92,11 +94,11 @@ export async function runWechatPushScan(limit = 20) {
             handler.display_name AS handler_display_name,
             tx.title AS transaction_title,
             tx.amount_cents AS transaction_amount_cents,
-            tx.remark AS transaction_remark
+            CASE WHEN u.role = 'admin' THEN tx.remark ELSE tx.title END AS transaction_remark
      FROM user_messages m
      JOIN users u ON u.id = m.user_id AND u.status = 'active'
      LEFT JOIN user_settings settings ON settings.user_id = m.user_id
-     LEFT JOIN vehicles v ON v.id = m.vehicle_id
+     LEFT JOIN vehicles v ON v.id = m.vehicle_id AND v.customer_id = m.customer_id
      LEFT JOIN henhouses h ON h.id = v.henhouse_id
      LEFT JOIN vehicle_faults fault ON fault.id = m.fault_id
      LEFT JOIN users handler ON handler.id = fault.handler_user_id

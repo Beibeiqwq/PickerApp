@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import { authenticate, requireAdmin } from '../middleware/auth.js'
 import { query, withTransaction } from '../db.js'
-import { newId } from '../utils/ids.js'
+import { newId, newVehicleBindingCode, newVehiclePublicId } from '../utils/ids.js'
 import { createPasswordHash } from '../utils/password.js'
 import { asyncHandler } from '../utils/asyncHandler.js'
 import { httpError } from '../utils/httpError.js'
@@ -753,6 +753,7 @@ router.get('/vehicles', asyncHandler(async (req, res) => {
 
   const rows = await query(
     `SELECT v.id, v.name, v.sn, v.remark, v.status, v.last_online_at,
+            v.binding_code AS bindingCode,
             s.overall_level, s.updated_at, s.status_json,
             'day' AS billing_mode, b.amount_cents AS billing_amount_cents, b.enabled AS billing_enabled,
             d.amount_cents AS deposit_amount_cents, d.paid_cents AS deposit_paid_cents,
@@ -788,11 +789,22 @@ router.post('/vehicles', asyncHandler(async (req, res) => {
 
   const id = newId()
   await query(
-    `INSERT INTO vehicles (id, customer_id, name, sn, remark)
-     VALUES (?, ?, ?, ?, ?)`,
-    [id, req.user.customer_id, name, sn, remark]
+    `INSERT INTO vehicles (id, public_id, customer_id, name, sn, remark)
+     VALUES (?, ?, ?, ?, ?, ?)`,
+    [id, newVehiclePublicId(), req.user.customer_id, name, sn, remark]
   )
   res.status(201).json({ id })
+}))
+
+router.post('/vehicles/:vehicleId/binding-code', asyncHandler(async (req, res) => {
+  const bindingCode = newVehicleBindingCode()
+  const result = await query(
+    `UPDATE vehicles SET binding_code = ?, updated_at = updated_at
+     WHERE id = ? AND customer_id = ?`,
+    [bindingCode, req.params.vehicleId, req.user.customer_id]
+  )
+  if (result.affectedRows === 0) return res.status(404).json({ message: '车辆不存在或无权管理' })
+  res.json({ bindingCode })
 }))
 
 router.put('/vehicles/:vehicleId', asyncHandler(async (req, res) => {

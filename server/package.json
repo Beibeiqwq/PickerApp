@@ -11,6 +11,7 @@
     "migrate-billing": "node scripts/migrateBilling.js",
     "migrate-app-push": "node scripts/migrateAppPush.js",
     "migrate-wechat-push": "node scripts/migrateWechatPush.js",
+    "migrate-vehicle-binding": "node scripts/migrateVehicleBinding.js",
     "test": "node --test"
   },
   "dependencies": {

@@ -16,12 +16,16 @@ export async function runAppPushScan(limit = 20, {
 
   return withLock(async (execute) => {
     const messages = await execute(
-      `SELECT m.id, m.user_id, m.vehicle_id, m.message_type, m.fault_id, m.event_type,
-              m.event_key, m.title, m.content, m.app_push_attempts, m.created_at,
+      `SELECT m.id, m.user_id,
+              CASE WHEN u.role = 'admin' THEN m.vehicle_id ELSE v.public_id END AS vehicle_id,
+              m.message_type, m.fault_id, m.event_type,
+              CASE WHEN u.role = 'admin' THEN m.event_key ELSE NULL END AS event_key,
+              m.title, m.content, m.app_push_attempts, m.created_at,
               COALESCE(settings.notifications_enabled, 1) AS notifications_enabled,
               u.status AS user_status
        FROM user_messages m
        JOIN users u ON u.id = m.user_id
+       LEFT JOIN vehicles v ON v.id = m.vehicle_id AND v.customer_id = m.customer_id
        LEFT JOIN user_settings settings ON settings.user_id = m.user_id
        WHERE m.app_push_status = 'pending'
          AND (m.app_push_next_attempt_at IS NULL OR m.app_push_next_attempt_at <= NOW())

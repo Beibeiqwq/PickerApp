@@ -145,6 +145,7 @@ function toClientProfile(user) {
 }
 
 router.get('/transactions', asyncHandler(async (req, res) => {
+  const isAdmin = req.user.role === 'admin'
   const limit = normalizeLimit(req.query.limit)
   const offset = normalizeOffset(req.query.offset)
   const type = String(req.query.type || '').trim()
@@ -158,6 +159,7 @@ router.get('/transactions', asyncHandler(async (req, res) => {
     `SELECT t.id, t.order_no AS transaction_order_no, t.type, t.title, t.amount_cents, t.balance_after_cents,
             t.remark, t.created_at,
             r.vehicle_id AS source_vehicle_id,
+            v.public_id AS source_vehicle_public_id,
             r.mode AS source_mode,
             r.period_key AS source_period_key,
             r.order_no AS source_order_no,
@@ -188,10 +190,10 @@ router.get('/transactions', asyncHandler(async (req, res) => {
       title: row.title,
       amountCents: row.amount_cents,
       balanceAfterCents: row.balance_after_cents,
-      remark: row.remark,
+      remark: !isAdmin && /^(vehicle|deposit|deposit_refund) /i.test(row.remark || '') ? '' : row.remark,
       orderNo: row.transaction_order_no || row.source_order_no || '',
       source: buildBillingSource({
-        vehicle_id: row.source_vehicle_id,
+        vehicle_id: isAdmin ? row.source_vehicle_id : row.source_vehicle_public_id,
         vehicle_name: row.source_vehicle_name,
         vehicle_sn: row.source_vehicle_sn,
         mode: row.source_mode,
@@ -294,7 +296,7 @@ function normalizeOffset(value) {
 }
 
 router.get('/billing', asyncHandler(async (req, res) => {
-  const overdueItems = await fetchOverdueItemsForUser(req.user.id, req.user.customer_id)
+  const overdueItems = await fetchOverdueItemsForUser(req.user.id, req.user.customer_id, req.user.role === 'admin')
   const totalOverdueCents = overdueItems.reduce((sum, item) => sum + Number(item.amountCents || 0), 0)
 
   res.json({

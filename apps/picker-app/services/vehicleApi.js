@@ -34,8 +34,8 @@ export async function fetchVehicleStatus(vehicleId) {
   return data.data
 }
 
-export async function bindVehicleById(vehicleId, leaseExpiresAt) {
-  const data = { vehicleId }
+export async function bindVehicleByCode(bindingCode, leaseExpiresAt) {
+  const data = { bindingCode }
   if (leaseExpiresAt !== undefined) {
     data.leaseExpiresAt = leaseExpiresAt
   }

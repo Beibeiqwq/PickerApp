@@ -1,7 +1,8 @@
 import { Router } from 'express'
 import { authenticate, requireVehicleAccess } from '../middleware/auth.js'
-import { query } from '../db.js'
+import { query, withTransaction } from '../db.js'
 import { asyncHandler } from '../utils/asyncHandler.js'
+import { httpError } from '../utils/httpError.js'
 import {
   buildNextBillingInfo,
   fetchOverdueByVehicle,
@@ -17,7 +18,7 @@ import {
 } from '../services/depositService.js'
 import { parseStatusJson } from '../utils/statusNormalizer.js'
 import { isVehicleOnline, vehicleOnlineRemainingMs } from '../utils/vehicleOnline.js'
-import { publishVehicleStatusSnapshots } from '../ws/statusHub.js'
+import { publishVehicleStatusSnapshots, statusForClient } from '../ws/statusHub.js'
 
 const router = Router()
 
@@ -29,7 +30,7 @@ router.get('/', asyncHandler(async (req, res) => {
   const unassigned = req.query.unassigned === '1' || req.query.unassigned === 'true'
   const params = [req.user.id, req.user.id, req.user.id, req.user.customer_id]
   let sql = `
-    SELECT v.id, v.henhouse_id, v.name, v.sn, v.remark, v.status, v.last_online_at,
+    SELECT v.id, v.public_id, v.binding_code, v.henhouse_id, v.name, v.sn, v.remark, v.status, v.last_online_at,
            h.name AS henhouse_name,
            s.overall_level, s.updated_at, s.status_json,
            'day' AS billing_mode, b.amount_cents AS billing_amount_cents,
@@ -84,7 +85,8 @@ router.get('/', asyncHandler(async (req, res) => {
       ...depositState
     })
     return {
-      id: row.id,
+      id: isAdmin ? row.id : row.public_id,
+      bindingCode: row.binding_code || '',
       henhouseId: row.henhouse_id || '',
       henhouseName: row.henhouse_name || '',
       name: row.name,
@@ -120,7 +122,7 @@ router.put('/:vehicleId/remark', requireVehicleAccess, asyncHandler(async (req, 
     `UPDATE user_vehicles
      SET remark = ?
      WHERE user_id = ? AND vehicle_id = ?`,
-    [remark, req.user.id, req.params.vehicleId]
+    [remark, req.user.id, req.vehicleId]
   )
   if (result.affectedRows === 0) {
     return res.status(404).json({ message: '绑定关系不存在' })
@@ -134,76 +136,58 @@ router.post('/bind', asyncHandler(async (req, res) => {
     return res.status(400).json({ message: '管理员无需自助绑定车辆' })
   }
 
-  const vehicleId = String(req.body?.vehicleId || '').trim()
-  if (!vehicleId) {
-    return res.status(400).json({ message: '小车 ID 必填' })
+  const bindingCode = String(req.body?.bindingCode ?? req.body?.vehicleId ?? '').trim().toLowerCase()
+  if (!/^[0-9a-f]{24}$/.test(bindingCode)) {
+    return res.status(400).json({ message: '请输入有效的车辆绑定码' })
   }
   const hasLeaseExpiresAt = Object.prototype.hasOwnProperty.call(req.body || {}, 'leaseExpiresAt')
   const leaseExpiresAt = hasLeaseExpiresAt ? normalizeLeaseExpiresAt(req.body.leaseExpiresAt) : null
 
-  const vehicles = await query(
-    `SELECT id, name, sn, henhouse_id
-     FROM vehicles
-     WHERE id = ? AND customer_id = ? AND status != 'disabled'
-     LIMIT 1`,
-    [vehicleId, req.user.customer_id]
-  )
-  const vehicle = vehicles[0]
-  if (!vehicle) {
-    return res.status(404).json({ message: '车辆不存在或不可绑定' })
-  }
-
-  await query(
-    `DELETE uv FROM user_vehicles uv
-     JOIN users u ON u.id = uv.user_id
-     WHERE uv.vehicle_id = ?
-       AND u.customer_id = ?
-       AND (u.status != 'active' OR u.role != 'user')`,
-    [vehicleId, req.user.customer_id]
-  )
-
-  const conflicts = await query(
-    `SELECT u.username
-     FROM user_vehicles uv
-     JOIN users u ON u.id = uv.user_id
-     WHERE uv.vehicle_id = ?
-       AND uv.user_id != ?
-       AND u.customer_id = ?
-       AND u.role = 'user'
-       AND u.status = 'active'
-     LIMIT 1`,
-    [vehicleId, req.user.id, req.user.customer_id]
-  )
-  if (conflicts.length > 0) {
-    return res.status(409).json({ message: '该车辆已被其他用户绑定' })
-  }
-
-  const result = await query(
-    `INSERT INTO user_vehicles (user_id, vehicle_id, lease_expires_at)
-     VALUES (?, ?, ?)
-     ON DUPLICATE KEY UPDATE
-       lease_expires_at = CASE
-         WHEN ? = 1 THEN VALUES(lease_expires_at)
-         ELSE lease_expires_at
-       END`,
-    [req.user.id, vehicleId, leaseExpiresAt, hasLeaseExpiresAt ? 1 : 0]
-  )
-  if (result.affectedRows === 0) {
-    const ownBindings = await query(
-      `SELECT 1 FROM user_vehicles WHERE user_id = ? AND vehicle_id = ? LIMIT 1`,
-      [req.user.id, vehicleId]
+  const vehicle = await withTransaction(async (connection) => {
+    const [vehicles] = await connection.execute(
+      `SELECT id, public_id, name, sn, henhouse_id
+       FROM vehicles
+       WHERE binding_code = ? AND customer_id = ? AND status = 'active'
+       LIMIT 1 FOR UPDATE`,
+      [bindingCode, req.user.customer_id]
     )
-    if (ownBindings.length === 0) {
-      return res.status(409).json({ message: '车辆绑定状态异常，请联系管理员重新分配' })
+    const selected = vehicles[0]
+    if (!selected) throw httpError(404, '绑定码无效或已失效')
+
+    await connection.execute(
+      `DELETE uv FROM user_vehicles uv
+       JOIN users u ON u.id = uv.user_id
+       WHERE uv.vehicle_id = ? AND u.customer_id = ?
+         AND (u.status != 'active' OR u.role != 'user')`,
+      [selected.id, req.user.customer_id]
+    )
+    const [bindings] = await connection.execute(
+      `SELECT user_id FROM user_vehicles WHERE vehicle_id = ? FOR UPDATE`,
+      [selected.id]
+    )
+    if (bindings.some((binding) => binding.user_id !== req.user.id)) {
+      throw httpError(409, '该车辆已被其他用户绑定')
     }
-  }
-  await publishVehicleStatusSnapshots([vehicleId])
-  const depositState = await getVehicleDepositState(vehicleId, { customerId: req.user.customer_id })
+
+    await connection.execute(
+      `INSERT INTO user_vehicles (user_id, vehicle_id, lease_expires_at)
+       VALUES (?, ?, ?)
+       ON DUPLICATE KEY UPDATE
+         lease_expires_at = CASE WHEN ? = 1 THEN VALUES(lease_expires_at) ELSE lease_expires_at END`,
+      [req.user.id, selected.id, leaseExpiresAt, hasLeaseExpiresAt ? 1 : 0]
+    )
+    return selected
+  })
+  await publishVehicleStatusSnapshots([vehicle.id])
+  const depositState = await getVehicleDepositState(vehicle.id, { customerId: req.user.customer_id })
 
   res.json({
     success: true,
     vehicle: {
-      ...vehicle,
+      id: vehicle.public_id,
+      name: vehicle.name,
+      sn: vehicle.sn,
+      bindingCode,
       henhouseId: vehicle.henhouse_id || '',
       henhouseName: '',
       leaseExpiresAt,
@@ -227,7 +211,7 @@ router.put('/:vehicleId/lease', requireVehicleAccess, asyncHandler(async (req, r
        AND v.customer_id = ?
        AND v.status != 'disabled'
      LIMIT 1`,
-    [req.user.id, req.params.vehicleId, req.user.customer_id]
+    [req.user.id, req.vehicleId, req.user.customer_id]
   )
   if (bindings.length === 0) {
     return res.status(404).json({ message: '绑定关系不存在' })
@@ -241,25 +225,26 @@ router.put('/:vehicleId/lease', requireVehicleAccess, asyncHandler(async (req, r
        AND uv.vehicle_id = ?
        AND v.customer_id = ?
        AND v.status != 'disabled'`,
-    [leaseExpiresAt, req.user.id, req.params.vehicleId, req.user.customer_id]
+    [leaseExpiresAt, req.user.id, req.vehicleId, req.user.customer_id]
   )
 
   const billingResult = await runBillingForUser(req.user.id, req.user.customer_id)
   await publishVehicleStatusSnapshots(billingResult.vehicleIds)
 
-  res.json({ success: true, leaseExpiresAt, billingResult })
+  const { vehicleIds, ...billing } = billingResult
+  res.json({ success: true, leaseExpiresAt, billingResult: billing })
 }))
 
 router.get('/:vehicleId/status', requireVehicleAccess, asyncHandler(async (req, res) => {
   const billingScope = billingScopeFor(req.user)
-  let billingState = await isVehicleBillingBlocked(req.params.vehicleId, billingScope)
+  let billingState = await isVehicleBillingBlocked(req.vehicleId, billingScope)
   if (billingState.billingBlocked) {
     billingState = {
       ...billingState,
-      overdueItems: await fetchOverdueItemsForVehicle(req.params.vehicleId, billingScope)
+      overdueItems: await fetchOverdueItemsForVehicle(req.vehicleId, billingScope)
     }
   }
-  const depositState = await getVehicleDepositState(req.params.vehicleId, { customerId: req.user.customer_id })
+  const depositState = await getVehicleDepositState(req.vehicleId, { customerId: req.user.customer_id })
 
   if (req.user.role !== 'admin' && depositState.depositBlocked) {
     return res.json({
@@ -284,7 +269,7 @@ router.get('/:vehicleId/status', requireVehicleAccess, asyncHandler(async (req, 
      FROM vehicle_status_latest
      WHERE vehicle_id = ?
      LIMIT 1`,
-    [req.params.vehicleId]
+    [req.vehicleId]
   )
 
   if (rows.length === 0) {
@@ -308,7 +293,10 @@ router.get('/:vehicleId/status', requireVehicleAccess, asyncHandler(async (req, 
 
   res.json({
     data: {
-      ...(latestStatus || createOfflineStatus(req.params.vehicleId, rows[0].updated_at, {}, '等待数据')),
+      ...statusForClient(
+        latestStatus || createOfflineStatus(req.params.vehicleId, rows[0].updated_at, {}, '等待数据'),
+        req.params.vehicleId, req.user.role, req.vehicleId
+      ),
       connected: true,
       updatedAt: rows[0].updated_at,
       onlineRemainingMs,

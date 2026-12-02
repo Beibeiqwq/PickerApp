@@ -2,7 +2,7 @@ import { WebSocketServer } from 'ws'
 import jwt from 'jsonwebtoken'
 import { config } from '../config.js'
 import { query } from '../db.js'
-import { canAccessVehicle } from '../middleware/auth.js'
+import { resolveVehicleAccess } from '../middleware/auth.js'
 import {
   fetchOverdueItemsForVehicle,
   formatMoney,
@@ -48,17 +48,17 @@ export function setupStatusWebSocket(server) {
       if (!matched) return
 
       const token = url.searchParams.get('token')
-      const vehicleId = matched[1]
+      const vehicleRef = matched[1]
       const user = await getUserFromToken(token)
-      const allowed = await canAccessVehicle(user, vehicleId)
-      if (!allowed) {
+      const vehicleId = await resolveVehicleAccess(user, vehicleRef)
+      if (!vehicleId) {
         socket.write('HTTP/1.1 403 Forbidden\r\n\r\n')
         socket.destroy()
         return
       }
 
       wss.handleUpgrade(req, socket, head, (ws) => {
-        wss.emit('connection', ws, req, { vehicleId, user })
+        wss.emit('connection', ws, req, { vehicleId, vehicleRef, user })
       })
     } catch {
       socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n')
@@ -66,18 +66,20 @@ export function setupStatusWebSocket(server) {
     }
   })
 
-  wss.on('connection', (ws, req, { vehicleId, user }) => {
+  wss.on('connection', (ws, req, { vehicleId, vehicleRef, user }) => {
     ws.isAlive = true
     ws.userId = user.id
     ws.customerId = user.customer_id
     ws.role = user.role
     ws.vehicleId = vehicleId
+    ws.vehicleRef = vehicleRef
     ws.on('pong', () => {
       ws.isAlive = true
     })
     addSubscription(vehicleId, ws)
     ws.on('close', () => removeSubscription(vehicleId, ws))
   })
+  return wss
 }
 
 export async function publishVehicleStatus(vehicleId, status) {
@@ -201,11 +203,23 @@ async function buildStatusPayloadForClient(vehicleId, status, ws) {
   const billingState = await loadBillingStateForClient(vehicleId, ws)
   const depositState = await getVehicleDepositState(vehicleId, { customerId: ws.customerId })
   if (ws.role !== 'admin' && depositState.depositBlocked) {
-    return buildBillingStatusPayload(createDepositBlockedStatus(vehicleId, depositState), billingState)
+    return buildBillingStatusPayload(createDepositBlockedStatus(ws.vehicleRef, depositState), billingState)
   }
   const onlineRemainingMs = status.connected ? vehicleOnlineRemainingMs(status.updatedAt) : 0
   const snapshot = status.connected && !onlineRemainingMs ? createOfflineStatus(vehicleId, status.updatedAt) : status
-  return buildBillingStatusPayload({ ...snapshot, ...depositState, onlineRemainingMs }, billingState)
+  const publicSnapshot = statusForClient(snapshot, ws.vehicleRef, ws.role, vehicleId)
+  return buildBillingStatusPayload({ ...publicSnapshot, ...depositState, onlineRemainingMs }, billingState)
+}
+
+export function statusForClient(status, vehicleRef, role, vehicleId) {
+  if (role === 'admin') return status
+  const { vehicle_id, ...data } = status
+  const snapshot = { ...data, vehicleId: vehicleRef }
+  // Older reports can repeat the vehicle ID in device metadata.
+  const json = JSON.stringify(snapshot)
+  const encodedId = JSON.stringify(vehicleId).slice(1, -1)
+  const encodedRef = JSON.stringify(vehicleRef).slice(1, -1)
+  return json.includes(encodedId) ? JSON.parse(json.replaceAll(encodedId, () => encodedRef)) : snapshot
 }
 
 async function loadBillingStateForClient(vehicleId, ws) {

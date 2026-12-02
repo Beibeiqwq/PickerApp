@@ -208,7 +208,7 @@ export async function hasFaultSupportRequest(faultId, senderUserId, execute = qu
 }
 
 export async function fetchMessagesForUser(filters, execute = query) {
-  const { customerId, userId, vehicleId, type, vehicleQuery, before, limit = 50 } = filters
+  const { customerId, userId, vehicleId, type, vehicleQuery, userFacing, before, limit = 50 } = filters
   const params = before ? [before, customerId, userId] : [customerId, userId]
   const conditions = ['m.customer_id = ?', 'm.user_id = ?']
 
@@ -227,7 +227,12 @@ export async function fetchMessagesForUser(filters, execute = query) {
   }
   if (vehicleQuery) {
     const pattern = '%' + vehicleQuery.replace(/[!%_]/g, '!$&') + '%'
-    conditions.push("(v.name LIKE ? ESCAPE '!' OR v.sn LIKE ? ESCAPE '!' OR m.vehicle_id LIKE ? ESCAPE '!')")
+    const vehicleIdentifierMatch = userFacing
+      ? `(v.binding_code LIKE ? ESCAPE '!' AND EXISTS (
+           SELECT 1 FROM user_vehicles uv WHERE uv.vehicle_id = v.id AND uv.user_id = m.user_id
+         ))`
+      : "m.vehicle_id LIKE ? ESCAPE '!'"
+    conditions.push(`(v.name LIKE ? ESCAPE '!' OR v.sn LIKE ? ESCAPE '!' OR ${vehicleIdentifierMatch})`)
     params.push(pattern, pattern, pattern)
   }
 
@@ -241,7 +246,7 @@ export async function fetchMessagesForUser(filters, execute = query) {
   return execute(
     `SELECT m.id, m.vehicle_id, m.message_type, m.fault_id, m.sender_user_id, m.event_type, m.event_key,
             m.level, m.title, m.content, m.read_at, m.created_at,
-            v.name AS vehicle_name, v.sn AS vehicle_sn,
+            v.public_id, v.name AS vehicle_name, v.sn AS vehicle_sn,
             sender.display_name AS sender_display_name, sender.username AS sender_username
      FROM user_messages m
      ${cursorJoin}

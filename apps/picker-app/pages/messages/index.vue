@@ -15,7 +15,7 @@
               v-model="vehicleKeyword"
               confirm-type="search"
               maxlength="120"
-              placeholder="搜索车辆名称、SN 或 ID"
+              :placeholder="adminMode ? '搜索车辆名称、SN 或 ID' : '搜索车辆名称、SN 或绑定码'"
               aria-label="搜索车辆消息"
               @confirm="searchVehicle($event.detail.value)"
             />
@@ -84,7 +84,7 @@
               <text class="message-badge" :class="item.level">{{ categoryLabel(item) }}</text>
             </view>
             <view :role="wideWeb ? 'cell' : undefined">
-              <text>{{ item.vehicleName || item.vehicleSn || item.vehicleId || item.senderName || '—' }}</text>
+              <text>{{ item.vehicleName || item.vehicleSn || item.senderName || '—' }}</text>
               <text v-if="item.vehicleName && item.vehicleSn" class="message-caption">{{ item.vehicleSn }}</text>
             </view>
             <text class="message-time" :role="wideWeb ? 'cell' : undefined">{{ formatTime(item.createdAt) }}</text>

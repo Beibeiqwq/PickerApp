@@ -50,7 +50,7 @@
           <view class="robot-main">
             <view class="robot-head">
               <view class="robot-title-block">
-                <text class="robot-title">{{ item.name || item.sn || item.id }}</text>
+                <text class="robot-title">{{ item.name || item.sn || '未命名小车' }}</text>
                 <text v-if="item.sn" class="robot-subtitle">SN：{{ item.sn }}</text>
               </view>
               <text class="status-badge" :class="statusClass(item)">
@@ -58,7 +58,7 @@
                 <text>{{ statusText(item) }}</text>
               </text>
             </view>
-            <VehicleId :vehicle-id="item.id" />
+            <VehicleId v-if="item.bindingCode" :vehicle-id="item.bindingCode" label="绑定码" />
             <view v-if="item.henhouseName || item.henhouseId" class="robot-house">
               {{ item.henhouseName || item.henhouseId }}
             </view>
@@ -88,8 +88,8 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
-import { onLoad } from '@dcloudio/uni-app'
+import { computed, ref } from 'vue'
+import { onLoad, onShow } from '@dcloudio/uni-app'
 import UxShell from '../../components/uxbox/UxShell.vue'
 import UxIcon from '../../components/uxbox/UxIcon.vue'
 import VehicleId from '../../components/uxbox/VehicleId.vue'
@@ -121,7 +121,7 @@ onLoad((options) => {
   henhouseName.value = decodeURIComponent(options.henhouseName || '')
 })
 
-onMounted(() => {
+onShow(() => {
   if (adminMode.value && !henhouseId.value) {
     uni.redirectTo({ url: getUxRoute('admin_vehicles') })
     return
@@ -145,7 +145,7 @@ async function loadVehicles() {
 function goDetail(item) {
   const query = [
     `vehicleId=${encodeURIComponent(item.id)}`,
-    `name=${encodeURIComponent(item.name || item.sn || item.id)}`
+    `name=${encodeURIComponent(item.name || item.sn || '小车')}`
   ]
   if (item.henhouseId || henhouseId.value) query.push(`henhouseId=${encodeURIComponent(item.henhouseId || henhouseId.value)}`)
   if (item.henhouseName || henhouseName.value) query.push(`henhouseName=${encodeURIComponent(item.henhouseName || henhouseName.value)}`)

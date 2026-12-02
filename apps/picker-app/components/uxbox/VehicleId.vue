@@ -1,13 +1,14 @@
 <template>
   <view v-if="vehicleId" class="vehicle-id">
-    <text class="vehicle-id-value">{{ showLabel ? '车辆 ID：' : '' }}{{ vehicleId }}</text>
-    <button class="vehicle-id-copy" aria-label="复制车辆 ID" @click.stop="copyVehicleId">复制</button>
+    <text class="vehicle-id-value">{{ showLabel ? label + '：' : '' }}{{ vehicleId }}</text>
+    <button class="vehicle-id-copy" :aria-label="'复制' + label" @click.stop="copyVehicleId">复制</button>
   </view>
 </template>
 
 <script setup>
 const props = defineProps({
   vehicleId: { type: String, required: true },
+  label: { type: String, default: '车辆 ID' },
   showLabel: { type: Boolean, default: true }
 })
 
@@ -15,7 +16,7 @@ function copyVehicleId() {
   uni.setClipboardData({
     data: props.vehicleId,
     showToast: false,
-    success: () => uni.showToast({ title: '车辆 ID 已复制', icon: 'success' }),
+    success: () => uni.showToast({ title: props.label + '已复制', icon: 'success' }),
     fail: () => uni.showToast({ title: '复制失败，请重试', icon: 'none' })
   })
 }

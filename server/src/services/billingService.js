@@ -357,7 +357,7 @@ async function billVehiclePeriod(row, period) {
           row.customer_id,
           row.user_id,
           orderNo,
-          `车辆自动扣费：${row.vehicle_name || row.vehicle_id}`,
+          `车辆自动扣费：${row.vehicle_name || row.vehicle_sn || '小车'}`,
           -amount,
           nextBalance,
           billingRecordRemark(row.vehicle_id, row.mode, periodKey)
@@ -371,7 +371,7 @@ async function billVehiclePeriod(row, period) {
         eventKey: orderNo,
         level: 'info',
         title: '自动扣费成功',
-        content: `${row.vehicle_name || row.vehicle_id}日常费用 ¥${formatMoney(amount)} 已扣除，订单号 ${orderNo}。`
+        content: `${row.vehicle_name || row.vehicle_sn || '小车'}日常费用 ¥${formatMoney(amount)} 已扣除，订单号 ${orderNo}。`
       }, execute)
       return { status: 'paid', orderNo, billingRecordId: billingRecord.insertId }
     }
@@ -391,7 +391,7 @@ async function billVehiclePeriod(row, period) {
       eventKey: orderNo,
       level: 'warn',
       title: '余额不足',
-      content: `${row.vehicle_name || row.vehicle_id}日常费用 ¥${formatMoney(amount)} 扣费失败，请及时充值。订单号 ${orderNo}。`
+      content: `${row.vehicle_name || row.vehicle_sn || '小车'}日常费用 ¥${formatMoney(amount)} 扣费失败，请及时充值。订单号 ${orderNo}。`
     }, execute)
     return { status: 'overdue', orderNo, billingRecordId: billingRecord.insertId }
   })
@@ -455,7 +455,7 @@ export async function settleOverdueForUser(userId, customerId) {
           customerId,
           userId,
           orderNo,
-          `欠费补扣：${record.vehicle_name || record.vehicle_id}`,
+          `欠费补扣：${record.vehicle_name || record.vehicle_sn || '小车'}`,
           -amount,
           nextBalance,
           billingRecordRemark(record.vehicle_id, record.mode, record.period_key)
@@ -469,7 +469,7 @@ export async function settleOverdueForUser(userId, customerId) {
         eventKey: orderNo,
         level: 'info',
         title: '欠费补扣成功',
-        content: `${record.vehicle_name || record.vehicle_id}欠费 ¥${formatMoney(amount)} 已补扣，订单号 ${orderNo}。`
+        content: `${record.vehicle_name || record.vehicle_sn || '小车'}欠费 ¥${formatMoney(amount)} 已补扣，订单号 ${orderNo}。`
       }, execute)
       return { vehicleId: record.vehicle_id, orderNo }
     })
@@ -483,19 +483,19 @@ export async function settleOverdueForUser(userId, customerId) {
   return { settled, orderNos, vehicleIds: [...affectedVehicleIds] }
 }
 
-export async function fetchOverdueItemsForUser(userId, customerId) {
-  return fetchOverdueItems('r.user_id = ? AND r.customer_id = ?', [userId, customerId])
+export async function fetchOverdueItemsForUser(userId, customerId, isAdmin) {
+  return fetchOverdueItems('r.user_id = ? AND r.customer_id = ?', [userId, customerId], isAdmin)
 }
 
 export async function fetchOverdueItemsForVehicle(vehicleId, filters = {}) {
   const { whereSql, params } = buildVehicleOverdueFilter([vehicleId], filters)
-  return fetchOverdueItems(whereSql, params)
+  return fetchOverdueItems(whereSql, params, !filters.userId)
 }
 
-async function fetchOverdueItems(whereSql, params) {
+async function fetchOverdueItems(whereSql, params, isAdmin) {
   const rows = await query(
     `SELECT r.id, r.vehicle_id, r.mode, r.period_key, r.order_no, r.amount_cents,
-            r.status, r.created_at, v.name AS vehicle_name, v.sn AS vehicle_sn
+            r.status, r.created_at, v.public_id, v.name AS vehicle_name, v.sn AS vehicle_sn
      FROM vehicle_billing_records r
      JOIN vehicles v ON v.id = r.vehicle_id
      WHERE r.status = 'overdue' AND ${whereSql}
@@ -505,7 +505,7 @@ async function fetchOverdueItems(whereSql, params) {
 
   return rows.map((row) => ({
     id: row.id,
-    ...buildBillingSource(row),
+    ...buildBillingSource({ ...row, vehicle_id: isAdmin ? row.vehicle_id : row.public_id }),
     createdAt: row.created_at
   }))
 }

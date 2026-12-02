@@ -5,7 +5,7 @@
         <view class="ux-result-icon">
           <UxIcon name="alert" :size="44" />
         </view>
-        <text class="ux-summary-title">缺少小车 ID</text>
+        <text class="ux-summary-title">请选择小车</text>
         <text class="ux-summary-value">-</text>
         <text class="ux-summary-desc">请从小车详情页进入实时状态。</text>
       </view>

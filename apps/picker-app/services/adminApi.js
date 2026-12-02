@@ -167,6 +167,13 @@ export async function deleteVehicle(vehicleId) {
   })
 }
 
+export async function issueVehicleBindingCode(vehicleId) {
+  return request({
+    url: `/api/admin/vehicles/${encodeURIComponent(vehicleId)}/binding-code`,
+    method: 'POST'
+  })
+}
+
 export async function setVehicleAuthKey(vehicleId, secret) {
   return request({
     url: `/api/admin/vehicles/${vehicleId}/auth-key`,

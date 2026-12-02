@@ -1,6 +1,6 @@
 import { randomInt } from 'node:crypto'
 import { Router } from 'express'
-import { authenticate, canAccessVehicle } from '../middleware/auth.js'
+import { authenticate, canAccessVehicle, resolveVehicleAccess } from '../middleware/auth.js'
 import { query, withTransaction } from '../db.js'
 import { asyncHandler } from '../utils/asyncHandler.js'
 import { httpError } from '../utils/httpError.js'
@@ -138,8 +138,8 @@ router.post('/henhouses/:id/vehicles', asyncHandler(async (req, res) => {
     return res.status(400).json({ message: '管理员不参与鸡房管理' })
   }
 
-  const vehicleId = String(req.body?.vehicleId || '').trim()
-  if (!vehicleId) return res.status(400).json({ message: '小车 ID 必填' })
+  const vehicleRef = String(req.body?.vehicleId || '').trim()
+  if (!vehicleRef) return res.status(400).json({ message: '请选择小车' })
 
   const result = await withTransaction(async (connection) => {
     const [henhouses] = await connection.execute(
@@ -154,15 +154,15 @@ router.post('/henhouses/:id/vehicles', asyncHandler(async (req, res) => {
     if (!henhouse) throw httpError(404, '鸡房不存在')
 
     const [vehicles] = await connection.execute(
-      `SELECT v.id, v.henhouse_id, v.name, v.sn
+      `SELECT v.id, v.public_id, v.binding_code, v.henhouse_id, v.name, v.sn
        FROM vehicles v
        JOIN user_vehicles uv ON uv.vehicle_id = v.id AND uv.user_id = ?
-       WHERE v.id = ?
+       WHERE v.public_id = ?
          AND v.customer_id = ?
          AND v.status != 'disabled'
        LIMIT 1
        FOR UPDATE`,
-      [req.user.id, vehicleId, req.user.customer_id]
+      [req.user.id, vehicleRef, req.user.customer_id]
     )
     const vehicle = vehicles[0]
     if (!vehicle) throw httpError(404, '小车不存在或不属于当前用户')
@@ -176,7 +176,10 @@ router.post('/henhouses/:id/vehicles', asyncHandler(async (req, res) => {
     )
 
     return {
-      ...vehicle,
+      id: vehicle.public_id,
+      bindingCode: vehicle.binding_code || '',
+      name: vehicle.name,
+      sn: vehicle.sn,
       henhouseId: henhouse.id,
       henhouseName: henhouse.name
     }
@@ -205,7 +208,7 @@ router.delete('/henhouses/:id/vehicles/:vehicleId', asyncHandler(async (req, res
       `SELECT v.id
        FROM vehicles v
        JOIN user_vehicles uv ON uv.vehicle_id = v.id AND uv.user_id = ?
-       WHERE v.id = ?
+       WHERE v.public_id = ?
          AND v.customer_id = ?
          AND v.henhouse_id = ?
          AND v.status != 'disabled'
@@ -239,7 +242,7 @@ router.get('/henhouses/:id', asyncHandler(async (req, res) => {
   if (!item) return res.status(404).json({ message: '鸡房不存在' })
 
   const vehicleRows = await query(
-    `SELECT v.id, v.henhouse_id, v.name, v.sn, v.status, v.last_online_at,
+    `SELECT v.id, v.public_id, v.binding_code, v.henhouse_id, v.name, v.sn, v.status, v.last_online_at,
             s.overall_level, s.updated_at, s.status_json
      FROM vehicles v
      JOIN user_vehicles uv ON uv.vehicle_id = v.id AND uv.user_id = ?
@@ -250,7 +253,8 @@ router.get('/henhouses/:id', asyncHandler(async (req, res) => {
      ORDER BY v.created_at DESC`,
     [req.user.id, req.user.customer_id, req.params.id]
   )
-  const vehicles = vehicleRows.map(toClientHenhouseVehicle)
+  const isAdmin = req.user.role === 'admin'
+  const vehicles = vehicleRows.map((row) => toClientHenhouseVehicle(row, isAdmin))
   const data = toClientHenhouse({ ...item, vehicle_count: vehicles.length })
   res.json({
     data,
@@ -308,8 +312,9 @@ router.delete('/henhouses/:id', asyncHandler(async (req, res) => {
 }))
 
 router.get('/messages', asyncHandler(async (req, res) => {
-  const vehicleId = String(req.query.vehicleId || '').trim()
-  if (vehicleId && !(await canAccessVehicle(req.user, vehicleId))) {
+  const vehicleRef = String(req.query.vehicleId || '').trim()
+  const vehicleId = vehicleRef ? await resolveVehicleAccess(req.user, vehicleRef) : ''
+  if (vehicleRef && !vehicleId) {
     return res.status(403).json({ message: '无权访问该车辆' })
   }
 
@@ -327,12 +332,13 @@ router.get('/messages', asyncHandler(async (req, res) => {
     vehicleId,
     type,
     vehicleQuery,
+    userFacing: req.user.role !== 'admin',
     before,
     limit
   })
   const items = rows.slice(0, limit)
   res.json({
-    items: items.map(toClientMessage),
+    items: items.map((row) => toClientMessage(row, req.user.role === 'admin')),
     nextCursor: rows.length > limit ? String(items[items.length - 1].id) : ''
   })
 }))
@@ -471,8 +477,9 @@ router.delete('/addresses/:id', asyncHandler(async (req, res) => {
 }))
 
 router.get('/deposits', asyncHandler(async (req, res) => {
-  const vehicleId = String(req.query.vehicleId || '').trim()
-  if (vehicleId && !(await canAccessVehicle(req.user, vehicleId))) {
+  const vehicleRef = String(req.query.vehicleId || '').trim()
+  const vehicleId = vehicleRef ? await resolveVehicleAccess(req.user, vehicleRef) : ''
+  if (vehicleRef && !vehicleId) {
     return res.status(403).json({ message: '无权访问该车辆' })
   }
 
@@ -497,7 +504,7 @@ router.get('/deposits', asyncHandler(async (req, res) => {
   }
 
   const rows = await query(
-    `SELECT v.id AS vehicle_id, v.name AS vehicle_name, v.sn AS vehicle_sn,
+    `SELECT v.id AS vehicle_id, v.public_id, v.name AS vehicle_name, v.sn AS vehicle_sn,
             d.amount_cents, d.paid_cents, d.status, d.paid_at, d.refunded_at, d.remark, d.updated_at,
             rr.id AS refund_request_id, rr.status AS refund_request_status,
             rr.amount_cents AS refund_request_amount_cents, rr.requested_at AS refund_requested_at
@@ -508,7 +515,7 @@ router.get('/deposits', asyncHandler(async (req, res) => {
      ORDER BY v.created_at DESC`,
     params
   )
-  res.json({ items: rows.map(toClientDeposit) })
+  res.json({ items: rows.map((row) => toClientDeposit(row, req.user.role === 'admin')) })
 }))
 
 router.post('/deposits/:vehicleId/pay', asyncHandler(async (req, res) => {
@@ -518,10 +525,10 @@ router.post('/deposits/:vehicleId/pay', asyncHandler(async (req, res) => {
 
   const result = await withTransaction(async (connection) => {
     const [vehicles] = await connection.execute(
-      `SELECT v.id AS vehicle_id, v.name AS vehicle_name, v.sn AS vehicle_sn
+      `SELECT v.id AS vehicle_id, v.public_id, v.name AS vehicle_name, v.sn AS vehicle_sn
        FROM vehicles v
        JOIN user_vehicles uv ON uv.vehicle_id = v.id AND uv.user_id = ?
-       WHERE v.id = ? AND v.customer_id = ? AND v.status != 'disabled'
+       WHERE v.public_id = ? AND v.customer_id = ? AND v.status != 'disabled'
        LIMIT 1
        FOR UPDATE`,
       [req.user.id, req.params.vehicleId, req.user.customer_id]
@@ -545,6 +552,7 @@ router.post('/deposits/:vehicleId/pay', asyncHandler(async (req, res) => {
     if (amountCents <= 0) throw httpError(400, '该车辆无需缴纳押金')
     if (deposit.status === 'paid' && pendingCents <= 0) {
       return {
+        vehicleId: vehicle.vehicle_id,
         balanceCents: null,
         deposit: toClientDeposit({
           ...deposit,
@@ -591,7 +599,7 @@ router.post('/deposits/:vehicleId/pay', asyncHandler(async (req, res) => {
         req.user.customer_id,
         req.user.id,
         orderNo,
-        `小车押金：${deposit.vehicle_name || deposit.vehicle_id}`,
+        `小车押金：${deposit.vehicle_name || deposit.vehicle_sn || '小车'}`,
         -pendingCents,
         nextBalance,
         `deposit ${deposit.vehicle_id}`
@@ -599,6 +607,7 @@ router.post('/deposits/:vehicleId/pay', asyncHandler(async (req, res) => {
     )
 
     return {
+      vehicleId: vehicle.vehicle_id,
       balanceCents: nextBalance,
       orderNo,
       deposit: toClientDeposit({
@@ -609,13 +618,11 @@ router.post('/deposits/:vehicleId/pay', asyncHandler(async (req, res) => {
       })
     }
   })
-  const billingResult = await runBillingForUser(req.user.id, req.user.customer_id)
-  await publishVehicleStatusSnapshots([
-    req.params.vehicleId,
-    ...(billingResult.vehicleIds || [])
-  ])
+  const { vehicleId, ...data } = result
+  const { vehicleIds, ...billingResult } = await runBillingForUser(req.user.id, req.user.customer_id)
+  await publishVehicleStatusSnapshots([vehicleId, ...vehicleIds])
 
-  res.json({ success: true, data: { ...result, billingResult } })
+  res.json({ success: true, data: { ...data, billingResult } })
 }))
 
 router.post('/deposits/:vehicleId/refund-request', asyncHandler(async (req, res) => {
@@ -625,10 +632,10 @@ router.post('/deposits/:vehicleId/refund-request', asyncHandler(async (req, res)
 
   const result = await withTransaction(async (connection) => {
     const [vehicles] = await connection.execute(
-      `SELECT v.id AS vehicle_id, v.name AS vehicle_name, v.sn AS vehicle_sn
+      `SELECT v.id AS vehicle_id, v.public_id, v.name AS vehicle_name, v.sn AS vehicle_sn
        FROM vehicles v
        JOIN user_vehicles uv ON uv.vehicle_id = v.id AND uv.user_id = ?
-       WHERE v.id = ? AND v.customer_id = ? AND v.status != 'disabled'
+       WHERE v.public_id = ? AND v.customer_id = ? AND v.status != 'disabled'
        LIMIT 1
        FOR UPDATE`,
       [req.user.id, req.params.vehicleId, req.user.customer_id]
@@ -692,7 +699,7 @@ router.post('/deposits/:vehicleId/refund-request', asyncHandler(async (req, res)
 
     return {
       id: requestId,
-      vehicleId: vehicle.vehicle_id,
+      vehicleId: vehicle.public_id,
       amountCents: refundAmountCents,
       status: 'pending'
     }
@@ -702,8 +709,9 @@ router.post('/deposits/:vehicleId/refund-request', asyncHandler(async (req, res)
 }))
 
 router.get('/faults', asyncHandler(async (req, res) => {
-  const vehicleId = String(req.query.vehicleId || '').trim()
-  if (vehicleId && !(await canAccessVehicle(req.user, vehicleId))) {
+  const vehicleRef = String(req.query.vehicleId || '').trim()
+  const vehicleId = vehicleRef ? await resolveVehicleAccess(req.user, vehicleRef) : ''
+  if (vehicleRef && !vehicleId) {
     return res.status(403).json({ message: '无权访问该车辆' })
   }
 
@@ -721,7 +729,7 @@ router.get('/faults', asyncHandler(async (req, res) => {
   const rows = await query(
     `SELECT f.id, f.vehicle_id, f.level, f.title, f.description, f.status,
             f.resolved_at, f.created_at, f.updated_at,
-            v.name AS vehicle_name, v.sn AS vehicle_sn
+            v.public_id, v.name AS vehicle_name, v.sn AS vehicle_sn
      FROM vehicle_faults f
      JOIN vehicles v ON v.id = f.vehicle_id
      WHERE f.customer_id = ?${filterSql}
@@ -729,14 +737,14 @@ router.get('/faults', asyncHandler(async (req, res) => {
      LIMIT 50`,
     params
   )
-  res.json({ items: rows.map(toClientFault) })
+  res.json({ items: rows.map((row) => toClientFault(row, req.user.role === 'admin')) })
 }))
 
 router.get('/faults/:id', asyncHandler(async (req, res) => {
   const rows = await query(
     `SELECT f.id, f.vehicle_id, f.level, f.title, f.description, f.status,
             f.resolved_at, f.created_at, f.updated_at,
-            v.name AS vehicle_name, v.sn AS vehicle_sn
+            v.public_id, v.name AS vehicle_name, v.sn AS vehicle_sn
      FROM vehicle_faults f
      JOIN vehicles v ON v.id = f.vehicle_id
      WHERE f.id = ? AND f.customer_id = ?
@@ -751,7 +759,7 @@ router.get('/faults/:id', asyncHandler(async (req, res) => {
   const supportRequested = req.user.role === 'user'
     ? await hasFaultSupportRequest(item.id, req.user.id)
     : false
-  res.json({ data: { ...toClientFault(item), supportRequested } })
+  res.json({ data: { ...toClientFault(item, req.user.role === 'admin'), supportRequested } })
 }))
 
 router.post('/faults/:id/support-request', asyncHandler(async (req, res) => {
@@ -862,11 +870,12 @@ function toClientHenhouse(row) {
   }
 }
 
-function toClientHenhouseVehicle(row) {
+function toClientHenhouseVehicle(row, isAdmin) {
   const online = isVehicleOnline(row.updated_at)
   const status = online ? parseStatusJson(row.status_json, { updatedAt: row.updated_at }) : null
   return {
-    id: row.id,
+    id: isAdmin ? row.id : row.public_id,
+    bindingCode: row.binding_code || '',
     henhouseId: row.henhouse_id || '',
     name: row.name,
     sn: row.sn,
@@ -906,16 +915,16 @@ function buildVehicleStats(items) {
   }
 }
 
-function toClientMessage(row) {
+function toClientMessage(row, isAdmin) {
   return {
     id: row.id,
     type: row.message_type || 'vehicle_alert',
     eventType: row.event_type || '',
-    eventKey: row.event_key || '',
+    eventKey: isAdmin ? (row.event_key || '') : '',
     faultId: row.fault_id || '',
     senderUserId: row.sender_user_id || '',
     senderName: row.sender_display_name || row.sender_username || '',
-    vehicleId: row.vehicle_id || '',
+    vehicleId: (isAdmin ? row.vehicle_id : row.public_id) || '',
     vehicleName: row.vehicle_name || '',
     vehicleSn: row.vehicle_sn || '',
     level: row.level,
@@ -942,7 +951,7 @@ function toClientAddress(row) {
   }
 }
 
-function toClientDeposit(row) {
+function toClientDeposit(row, isAdmin = false) {
   const amountCents = Number(row.amount_cents || 0)
   const rawPaidCents = Number(row.paid_cents || 0)
   const rawStatus = row.status || 'unpaid'
@@ -955,8 +964,8 @@ function toClientDeposit(row) {
   else if (rawStatus === 'refunded') status = 'refunded'
   else if (rawStatus === 'paid' && pendingCents <= 0) status = 'paid'
   return {
-    vehicleId: row.vehicle_id,
-    vehicleName: row.vehicle_name || row.vehicle_id,
+    vehicleId: isAdmin ? row.vehicle_id : row.public_id,
+    vehicleName: row.vehicle_name || row.vehicle_sn || '小车',
     vehicleSn: row.vehicle_sn || '',
     amountCents,
     paidCents,
@@ -977,11 +986,11 @@ function toClientDeposit(row) {
   }
 }
 
-function toClientFault(row) {
+function toClientFault(row, isAdmin) {
   return {
     id: row.id,
-    vehicleId: row.vehicle_id,
-    vehicleName: row.vehicle_name || row.vehicle_id,
+    vehicleId: isAdmin ? row.vehicle_id : row.public_id,
+    vehicleName: row.vehicle_name || row.vehicle_sn || '小车',
     vehicleSn: row.vehicle_sn || '',
     level: row.level,
     title: row.title,
