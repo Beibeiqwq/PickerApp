@@ -1,7 +1,7 @@
 <template>
   <view class="ux-sidebar" :class="{ 'ux-sidebar-collapsed': collapsed, 'ux-sidebar-in-drawer': drawer }">
     <view class="ux-sidebar-brand">
-      <view v-if="!collapsed && viewport.isH5" class="ux-sidebar-avatar ux-sidebar-brand-mark" aria-hidden="true">
+      <view v-if="!collapsed && showCarMark" class="ux-sidebar-avatar ux-sidebar-brand-mark" aria-hidden="true">
         <UxIcon name="car" :size="48" />
       </view>
       <image v-else-if="!collapsed" class="ux-sidebar-avatar" src="/static/logo.png" mode="aspectFill" />
@@ -32,7 +32,7 @@
     </scroll-view>
 
     <view class="ux-sidebar-user">
-      <view v-if="viewport.isH5 && !avatar" class="ux-sidebar-avatar ux-sidebar-profile-mark" aria-hidden="true">
+      <view v-if="showCarMark && !avatar" class="ux-sidebar-avatar ux-sidebar-profile-mark" aria-hidden="true">
         <UxIcon name="car" :size="48" />
       </view>
       <image v-else class="ux-sidebar-avatar" :src="avatar || '/static/logo.png'" mode="aspectFill" />
@@ -49,9 +49,9 @@
 
 <script setup>
 import { computed } from 'vue'
+import { IS_H5, IS_WECHAT_MINI_PROGRAM } from '../../config/platform'
 import { getUxRoute, getUxSidebarGroups, resolveUxImageUrl } from '../../data/uxbox'
 import { logout } from '../../services/authApi'
-import { useViewport } from '../../stores/viewport'
 import UxIcon from './UxIcon.vue'
 
 const props = defineProps({
@@ -65,7 +65,7 @@ const emit = defineEmits(['toggle', 'select'])
 
 const admin = computed(() => props.user.role === 'admin')
 const groups = computed(() => getUxSidebarGroups(admin.value))
-const { viewport } = useViewport()
+const showCarMark = IS_H5 || IS_WECHAT_MINI_PROGRAM
 const avatar = computed(() => resolveUxImageUrl(props.user.avatarUrl))
 const parents = {
   'pages/admin/index': 'home_dashboard',
