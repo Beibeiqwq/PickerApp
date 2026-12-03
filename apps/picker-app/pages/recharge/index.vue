@@ -12,83 +12,95 @@
         </view>
       </view>
 
-      <view class="ux-grid-two">
-        <view class="ux-card">
-          <text class="ux-section-title">选择充值金额</text>
-          <view class="amount-grid">
-            <button
-              v-for="amount in quickAmounts"
-              :key="amount"
-              class="amount-card"
-              :class="{ active: selectedAmount === amount }"
-              @click="selectAmount(amount)"
+      <view v-if="featuresFailed" class="ux-card">
+        <text class="ux-section-desc">无法读取充值状态</text>
+        <button class="ux-action-button ghost" @click="refreshCustomerFeatures">重试</button>
+      </view>
+      <view v-else-if="!features?.simulatedRecharge" class="ux-card">
+        <text>{{ features ? '模拟充值已关闭' : '正在读取充值状态…' }}</text>
+      </view>
+
+      <template v-else>
+        <view class="ux-grid-two">
+          <view class="ux-card">
+            <text class="ux-section-title">选择充值金额</text>
+            <view class="amount-grid">
+              <button
+                v-for="amount in quickAmounts"
+                :key="amount"
+                class="amount-card"
+                :class="{ active: selectedAmount === amount }"
+                @click="selectAmount(amount)"
+              >
+                <text class="amount-value">¥{{ amount }}</text>
+              </button>
+            </view>
+
+            <view class="custom-row">
+              <text class="currency">¥</text>
+              <input
+                v-model="amountYuan"
+                class="amount-input"
+                type="digit"
+                placeholder="自定义金额"
+                confirm-type="done"
+                @input="normalizeInput"
+              />
+            </view>
+          </view>
+
+          <view class="ux-card">
+            <text class="ux-section-title">选择支付方式</text>
+            <view
+              v-for="item in paymentMethods"
+              :key="item.value"
+              class="payment-row"
+              :class="{ active: paymentMethod === item.value }"
+              @click="paymentMethod = item.value"
             >
-              <text class="amount-value">¥{{ amount }}</text>
-            </button>
-          </view>
-
-          <view class="custom-row">
-            <text class="currency">¥</text>
-            <input
-              v-model="amountYuan"
-              class="amount-input"
-              type="digit"
-              placeholder="自定义金额"
-              confirm-type="done"
-              @input="normalizeInput"
-            />
-          </view>
-        </view>
-
-        <view class="ux-card">
-          <text class="ux-section-title">选择支付方式</text>
-          <view
-            v-for="item in paymentMethods"
-            :key="item.value"
-            class="payment-row"
-            :class="{ active: paymentMethod === item.value }"
-            @click="paymentMethod = item.value"
-          >
-            <view class="radio-dot">
-              <view v-if="paymentMethod === item.value" class="radio-inner"></view>
-            </view>
-            <view class="payment-icon">
-              <UxIcon :name="item.icon" :size="32" />
-            </view>
-            <view class="payment-main">
-              <text class="payment-title">{{ item.label }}</text>
-              <text class="payment-desc">{{ item.desc }}</text>
+              <view class="radio-dot">
+                <view v-if="paymentMethod === item.value" class="radio-inner"></view>
+              </view>
+              <view class="payment-icon">
+                <UxIcon :name="item.icon" :size="32" />
+              </view>
+              <view class="payment-main">
+                <text class="payment-title">{{ item.label }}</text>
+                <text class="payment-desc">{{ item.desc }}</text>
+              </view>
             </view>
           </view>
         </view>
-      </view>
 
-      <button class="ux-action-button ux-content-action" :loading="submitting" @click="handleSubmit">
-        <UxIcon name="wallet" :size="30" />
-        <text>确认充值</text>
-      </button>
+        <button class="ux-action-button ux-content-action" :loading="submitting" @click="handleSubmit">
+          <UxIcon name="wallet" :size="30" />
+          <text>确认充值</text>
+        </button>
 
-      <view class="notice-card">
-        <view class="notice-icon">
-          <UxIcon name="info" :size="30" />
+        <view class="notice-card">
+          <view class="notice-icon">
+            <UxIcon name="info" :size="30" />
+          </view>
+          <view class="notice-main">
+            <text class="notice-title">充值说明</text>
+            <text class="notice-line">充值金额将用于小车租赁费用、日常扣费和押金</text>
+            <text class="notice-line">当前为模拟支付，后续可接入真实支付网关</text>
+          </view>
         </view>
-        <view class="notice-main">
-          <text class="notice-title">充值说明</text>
-          <text class="notice-line">充值金额将用于小车租赁费用、日常扣费和押金</text>
-          <text class="notice-line">当前为模拟支付，后续可接入真实支付网关</text>
-        </view>
-      </view>
+      </template>
     </view>
   </UxShell>
 </template>
 
 <script setup>
+import { useCustomerFeatures } from '../../stores/features'
 import { computed, ref } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import UxShell from '../../components/uxbox/UxShell.vue'
 import UxIcon from '../../components/uxbox/UxIcon.vue'
 import { createRechargeOrder, fetchProfile } from '../../services/profileApi'
 
+const { features, featuresFailed, refreshCustomerFeatures } = useCustomerFeatures()
 const quickAmounts = [100, 300, 500, 1000]
 const paymentMethods = [
   { value: 'wechat', label: '微信支付', icon: 'message', desc: '模拟微信支付立即到账' },
@@ -135,6 +147,7 @@ function normalizeInput(event) {
 }
 
 async function handleSubmit() {
+  if (submitting.value || !features.value?.simulatedRecharge) return
   if (!amountCents.value) {
     uni.showToast({ title: '请输入充值金额', icon: 'none' })
     return
@@ -145,6 +158,7 @@ async function handleSubmit() {
     const result = await createRechargeOrder(amountCents.value, paymentMethod.value)
     goSuccess(result)
   } catch (error) {
+    if (error.statusCode === 403) void refreshCustomerFeatures()
     uni.showToast({ title: error.message || '充值暂不可用', icon: 'none' })
   } finally {
     submitting.value = false

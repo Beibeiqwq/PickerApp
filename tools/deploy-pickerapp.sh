@@ -100,6 +100,8 @@ else
   printf 'App push schema already migrated.\n'
 fi
 
+npm run migrate-customer-features
+
 mkdir -p "$upload_dir/uxbox/images"
 cp -an "$stage_dir/uploads/uxbox/images/." "$upload_dir/uxbox/images/"
 ln -s "$upload_dir" "$server_dir/uploads"

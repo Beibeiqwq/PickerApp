@@ -50,7 +50,7 @@
                   <view class="user-panel-billing">
                     <text>状态 {{ vehicle.online ? '在线' : '离线' }}</text>
                     <text>绑定时间 {{ adminTime(vehicle.bindingStartedAt) }}</text>
-                    <text>租赁截止 {{ vehicle.leaseExpiresAt ? String(vehicle.leaseExpiresAt).slice(0, 10) : '长期租赁' }}</text>
+                    <text>租赁截止 {{ leaseDate(vehicle) || '长期租赁' }}</text>
                     <text>下次扣费 {{ nextBillingText(vehicle) }}</text>
                     <text v-if="vehicle.nextBillingInsufficient" class="user-panel-warning">余额不足</text>
                   </view>
@@ -79,6 +79,25 @@
             </view>
 
             <template v-if="mode === 'edit'">
+              <view v-if="user.role !== 'admin' && user.vehicles?.length" class="user-panel-section">
+                <text class="user-panel-section-title">车辆租期</text>
+                <view v-for="vehicle in user.vehicles" :key="vehicle.id" class="user-panel-vehicle">
+                  <text class="user-panel-vehicle-name">{{ vehicle.name }} · {{ vehicle.sn }}</text>
+                  <view class="user-panel-actions">
+                    <picker
+                      mode="date"
+                      :value="leaseDate(vehicle)"
+                      :disabled="busy"
+                      @change="saveLease(vehicle, $event.detail.value)"
+                    >
+                      <view class="user-panel-secondary">{{ leaseDate(vehicle) || '长期租赁 · 设置截止日期' }}</view>
+                    </picker>
+                    <button v-if="leaseDate(vehicle)" class="user-panel-secondary" :disabled="busy" @click="saveLease(vehicle, null)">
+                      设为长期
+                    </button>
+                  </view>
+                </view>
+              </view>
               <text v-if="operationResult" class="user-panel-result">{{ operationResult }}</text>
               <view class="user-panel-section">
                 <text class="user-panel-section-title">修改密码</text>
@@ -108,6 +127,7 @@ import {
   clearUserOverdue,
   createUser,
   fetchAdminVehicles,
+  setAdminUserVehicleLease,
   setUserBalance,
   updateUser
 } from '../../services/adminApi'
@@ -193,6 +213,18 @@ async function submitCreate() {
 async function saveBinding() {
   const result = await runAction(
     'binding', () => bindUserVehicles(props.user.id, selectedVehicleIds.value), '绑定已保存', '保存失败'
+  )
+  if (result) showBillingResult(result)
+}
+
+function leaseDate(vehicle) {
+  return vehicle.leaseExpiresAt ? String(vehicle.leaseExpiresAt).slice(0, 10) : ''
+}
+
+async function saveLease(vehicle, leaseExpiresAt) {
+  if (busy.value) return
+  const result = await runAction(
+    'lease', () => setAdminUserVehicleLease(props.user.id, vehicle.id, leaseExpiresAt), '租期已更新', '租期更新失败'
   )
   if (result) showBillingResult(result)
 }

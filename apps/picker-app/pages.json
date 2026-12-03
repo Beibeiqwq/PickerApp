@@ -27,6 +27,7 @@
     { "path": "pages/addresses/index", "style": { "navigationStyle": "custom", "navigationBarTitleText": "收货地址" } },
     { "path": "pages/settings/index", "style": { "navigationStyle": "custom", "navigationBarTitleText": "应用设置" } },
     { "path": "pages/admin/index", "style": { "navigationStyle": "custom", "navigationBarTitleText": "后台管理" } },
+    { "path": "pages/admin/features", "style": { "navigationStyle": "custom", "navigationBarTitleText": "功能开关" } },
     { "path": "pages/admin/users", "style": { "navigationStyle": "custom", "navigationBarTitleText": "用户管理" } },
     { "path": "pages/admin/vehicles", "style": { "navigationStyle": "custom", "navigationBarTitleText": "车辆管理" } },
     { "path": "pages/admin/vehicle-detail", "style": { "navigationStyle": "custom", "navigationBarTitleText": "车辆设置" } },

@@ -41,7 +41,7 @@
             <button class="daily-button daily-button-ghost" @click="goBack">
               <text>返回</text>
             </button>
-            <button class="daily-button daily-button-primary" @click="goRecharge">
+            <button v-if="features?.simulatedRecharge" class="daily-button daily-button-primary" @click="goRecharge">
               <UxIcon name="plus" :size="26" />
               <text>充值</text>
             </button>
@@ -85,6 +85,7 @@
 </template>
 
 <script setup>
+import { useCustomerFeatures } from '../../stores/features'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import UxShell from '../../components/uxbox/UxShell.vue'
@@ -93,6 +94,7 @@ import { getUxRoute } from '../../data/uxbox'
 import { fetchBilling, fetchProfile, fetchTransactions } from '../../services/profileApi'
 import { fetchVehicles } from '../../services/vehicleApi'
 
+const { features } = useCustomerFeatures()
 const vehicleId = ref('')
 const transactions = ref([])
 const vehicles = ref([])

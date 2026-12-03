@@ -50,6 +50,7 @@ export const UX_ROUTES = {
   edit_profile: '/pages/profile/edit',
   settings_page: '/pages/settings/index',
   admin_dashboard: '/pages/admin/index',
+  admin_features: '/pages/admin/features',
   admin_users: '/pages/admin/users',
   admin_vehicles: '/pages/admin/vehicles',
   admin_vehicle_detail: '/pages/admin/vehicle-detail',
@@ -74,6 +75,7 @@ export const UX_ADMIN_TABS = [
 ]
 
 export const UX_ADMIN_FUNCTIONS = [
+  { title: '功能开关', desc: '管理用户可用的自助功能', pageId: 'admin_features', icon: 'settings' },
   { title: '用户管理', desc: '维护用户和小车授权', pageId: 'admin_users', icon: 'user' },
   { title: '车辆管理', desc: '查看车辆状态，维护车辆和扣费规则', pageId: 'admin_vehicles', icon: 'truck' },
   { title: '押金管理', desc: '集中管理车辆押金和退还审核', pageId: 'admin_deposits', icon: 'wallet' },
@@ -117,6 +119,7 @@ export function getUxSidebarGroups(isAdminUser = false) {
         title: '账号与设置',
         items: [
           { id: 'profile', label: '个人中心', pageId: 'user_profile', icon: 'user' },
+          { id: 'admin_features', label: '功能开关', pageId: 'admin_features', icon: 'settings' },
           { id: 'settings', label: '应用设置', pageId: 'settings_page', icon: 'settings' }
         ]
       }

@@ -5,7 +5,14 @@
         <image :src="UX_IMAGES.loginHero" mode="aspectFill" />
         <text>智捡管家</text>
       </view>
-      <view class="ux-card">
+      <view v-if="registrationFailed" class="ux-card">
+        <text class="ux-section-desc">无法读取注册状态</text>
+        <button class="ux-action-button ghost" @click="loadRegistrationStatus">重试</button>
+      </view>
+      <view v-else-if="registrationEnabled !== true" class="ux-card">
+        <text>{{ registrationEnabled === false ? '公开注册已关闭，请联系管理员开户' : '正在读取注册状态…' }}</text>
+      </view>
+      <view v-else class="ux-card">
         <text class="register-title">创建智捡管家账号</text>
         <text class="ux-section-desc">手机号将作为登录账号，用于接收小车告警和扣费提醒。</text>
 
@@ -37,8 +44,10 @@ import { UX_IMAGES } from '../../data/uxbox'
 import { reactive, ref } from 'vue'
 import UxShell from '../../components/uxbox/UxShell.vue'
 import { register } from '../../services/authApi'
+import { useRegistrationStatus } from '../../stores/features'
 import { takePushTarget } from '../../utils/navigation'
 
+const { registrationEnabled, registrationFailed, loadRegistrationStatus } = useRegistrationStatus()
 const loading = ref(false)
 const form = reactive({
   displayName: '',
@@ -49,6 +58,7 @@ const form = reactive({
 const phonePattern = /^\d{11}$/
 
 async function handleRegister() {
+  if (loading.value || !registrationEnabled.value) return
   if (!form.displayName || !form.phone || !form.password) {
     uni.showToast({ title: '昵称、手机号和密码必填', icon: 'none' })
     return
@@ -64,6 +74,7 @@ async function handleRegister() {
     await register({ ...form, phone })
     uni.reLaunch({ url: takePushTarget() || '/pages/home/index' })
   } catch (error) {
+    if (error.statusCode === 403) void loadRegistrationStatus()
     uni.showToast({ title: error.message || '注册失败', icon: 'none' })
   } finally {
     loading.value = false

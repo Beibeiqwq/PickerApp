@@ -54,7 +54,7 @@
     </view>
 
     <view class="login-footer">
-      <text class="footer-link" @click="goRegister">注册账户</text>
+      <text v-if="registrationEnabled" class="footer-link" @click="goRegister">注册账户</text>
       <text class="footer-tip">登录即表示您同意我们的服务条款</text>
     </view>
   </view>
@@ -65,6 +65,7 @@ import { computed, ref } from 'vue'
 import { useViewport } from '../../stores/viewport'
 import UxIcon from '../../components/uxbox/UxIcon.vue'
 import { login } from '../../services/authApi'
+import { useRegistrationStatus } from '../../stores/features'
 // #ifdef MP-WEIXIN
 import { loginWithWechatPhone } from '../../services/authApi'
 // #endif
@@ -77,6 +78,7 @@ const loginInsets = computed(() => ({
   '--login-safe-bottom': viewport.safeAreaBottom + 'px'
 }))
 
+const { registrationEnabled } = useRegistrationStatus()
 const phone = ref('')
 const password = ref('')
 const remember = ref(false)

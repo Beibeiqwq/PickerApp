@@ -197,3 +197,25 @@ export async function setVehicleDeposit(vehicleId, payload) {
     data: payload
   })
 }
+
+export async function fetchAdminFeatures() {
+  const result = await request({ url: '/api/admin/features', method: 'GET' })
+  return result.data
+}
+
+export async function setAdminFeature(key, enabled) {
+  const result = await request({
+    url: `/api/admin/features/${key}`,
+    method: 'PUT',
+    data: { enabled }
+  })
+  return result.data
+}
+
+export function setAdminUserVehicleLease(userId, vehicleId, leaseExpiresAt) {
+  return request({
+    url: `/api/admin/users/${encodeURIComponent(userId)}/vehicles/${encodeURIComponent(vehicleId)}/lease`,
+    method: 'PUT',
+    data: { leaseExpiresAt }
+  })
+}

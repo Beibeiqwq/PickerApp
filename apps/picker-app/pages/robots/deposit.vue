@@ -124,7 +124,7 @@
                 <text class="ux-deposit-button-text">退还押金</text>
               </button>
               <button
-                v-else-if="item.status !== 'refunded'"
+                v-else-if="item.status !== 'refunded' && features?.simulatedRecharge"
                 class="ux-deposit-button ux-deposit-button-primary"
                 @click="goRecharge"
               >
@@ -146,6 +146,7 @@
 </template>
 
 <script setup>
+import { useCustomerFeatures } from '../../stores/features'
 import { onMounted, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import UxShell from '../../components/uxbox/UxShell.vue'
@@ -157,6 +158,7 @@ import {
   requestVehicleDepositRefund
 } from '../../services/businessApi'
 
+const { features } = useCustomerFeatures()
 const vehicleId = ref('')
 const deposits = ref([])
 const loading = ref(false)

@@ -3,13 +3,14 @@ import { authenticate, requireVehicleAccess } from '../middleware/auth.js'
 import { query, withTransaction } from '../db.js'
 import { asyncHandler } from '../utils/asyncHandler.js'
 import { httpError } from '../utils/httpError.js'
+import { isFeatureEnabled, loadCustomerFeatures } from '../services/featureService.js'
+import { normalizeLeaseExpiresAt, updateAssignedVehicleLease } from '../services/leaseService.js'
 import {
   buildNextBillingInfo,
   fetchOverdueByVehicle,
   fetchOverdueItemsForVehicle,
   isVehicleBillingBlocked,
-  normalizeBillingState,
-  runBillingForUser
+  normalizeBillingState
 } from '../services/billingService.js'
 import {
   createDepositBlockedStatus,
@@ -136,14 +137,17 @@ router.post('/bind', asyncHandler(async (req, res) => {
     return res.status(400).json({ message: '管理员无需自助绑定车辆' })
   }
 
+  const features = await loadCustomerFeatures(req.user.customer_id)
+  if (!features.selfVehicleBinding) throw httpError(403, '车辆自助绑定已关闭，请联系管理员分配车辆')
+
   const bindingCode = String(req.body?.bindingCode ?? req.body?.vehicleId ?? '').trim().toLowerCase()
   if (!/^[0-9a-f]{24}$/.test(bindingCode)) {
     return res.status(400).json({ message: '请输入有效的车辆绑定码' })
   }
-  const hasLeaseExpiresAt = Object.prototype.hasOwnProperty.call(req.body || {}, 'leaseExpiresAt')
-  const leaseExpiresAt = hasLeaseExpiresAt ? normalizeLeaseExpiresAt(req.body.leaseExpiresAt) : null
+  const hasLeaseExpiresAt = features.selfLeaseEditing && Object.hasOwn(req.body, 'leaseExpiresAt')
+  const requestedLease = hasLeaseExpiresAt ? normalizeLeaseExpiresAt(req.body.leaseExpiresAt) : null
 
-  const vehicle = await withTransaction(async (connection) => {
+  const { vehicle, leaseExpiresAt } = await withTransaction(async (connection) => {
     const [vehicles] = await connection.execute(
       `SELECT id, public_id, name, sn, henhouse_id
        FROM vehicles
@@ -162,7 +166,7 @@ router.post('/bind', asyncHandler(async (req, res) => {
       [selected.id, req.user.customer_id]
     )
     const [bindings] = await connection.execute(
-      `SELECT user_id FROM user_vehicles WHERE vehicle_id = ? FOR UPDATE`,
+      `SELECT user_id, lease_expires_at FROM user_vehicles WHERE vehicle_id = ? FOR UPDATE`,
       [selected.id]
     )
     if (bindings.some((binding) => binding.user_id !== req.user.id)) {
@@ -174,9 +178,10 @@ router.post('/bind', asyncHandler(async (req, res) => {
        VALUES (?, ?, ?)
        ON DUPLICATE KEY UPDATE
          lease_expires_at = CASE WHEN ? = 1 THEN VALUES(lease_expires_at) ELSE lease_expires_at END`,
-      [req.user.id, selected.id, leaseExpiresAt, hasLeaseExpiresAt ? 1 : 0]
+      [req.user.id, selected.id, requestedLease, hasLeaseExpiresAt ? 1 : 0]
     )
-    return selected
+    const currentLease = bindings[0]?.lease_expires_at ?? null
+    return { vehicle: selected, leaseExpiresAt: hasLeaseExpiresAt ? requestedLease : currentLease }
   })
   await publishVehicleStatusSnapshots([vehicle.id])
   const depositState = await getVehicleDepositState(vehicle.id, { customerId: req.user.customer_id })
@@ -201,38 +206,16 @@ router.put('/:vehicleId/lease', requireVehicleAccess, asyncHandler(async (req, r
     return res.status(400).json({ message: '管理员无需设置用户租赁截止日期' })
   }
 
-  const leaseExpiresAt = normalizeLeaseExpiresAt(req.body?.leaseExpiresAt)
-  const bindings = await query(
-    `SELECT 1
-     FROM user_vehicles uv
-     JOIN vehicles v ON v.id = uv.vehicle_id
-     WHERE uv.user_id = ?
-       AND uv.vehicle_id = ?
-       AND v.customer_id = ?
-       AND v.status != 'disabled'
-     LIMIT 1`,
-    [req.user.id, req.vehicleId, req.user.customer_id]
-  )
-  if (bindings.length === 0) {
-    return res.status(404).json({ message: '绑定关系不存在' })
+  if (!await isFeatureEnabled(req.user.customer_id, 'selfLeaseEditing')) {
+    throw httpError(403, '自助修改租期已关闭，请联系管理员')
   }
-
-  await query(
-    `UPDATE user_vehicles uv
-     JOIN vehicles v ON v.id = uv.vehicle_id
-     SET uv.lease_expires_at = ?
-     WHERE uv.user_id = ?
-       AND uv.vehicle_id = ?
-       AND v.customer_id = ?
-       AND v.status != 'disabled'`,
-    [leaseExpiresAt, req.user.id, req.vehicleId, req.user.customer_id]
-  )
-
-  const billingResult = await runBillingForUser(req.user.id, req.user.customer_id)
-  await publishVehicleStatusSnapshots(billingResult.vehicleIds)
-
-  const { vehicleIds, ...billing } = billingResult
-  res.json({ success: true, leaseExpiresAt, billingResult: billing })
+  const result = await updateAssignedVehicleLease({
+    userId: req.user.id,
+    vehicleId: req.vehicleId,
+    customerId: req.user.customer_id,
+    value: req.body?.leaseExpiresAt
+  })
+  res.json(result)
 }))
 
 router.get('/:vehicleId/status', requireVehicleAccess, asyncHandler(async (req, res) => {
@@ -380,36 +363,6 @@ function normalizeWorkProgress(value) {
     text: value?.text || '暂无工作进度',
     updatedAt: value?.updatedAt || ''
   }
-}
-
-function normalizeLeaseExpiresAt(value) {
-  const text = String(value || '').trim()
-  if (!text) return null
-  const match = text.match(/^(\d{4})-(\d{2})-(\d{2})$/)
-  if (!match) {
-    throw Object.assign(new Error('租赁截止日期不合法'), { status: 400 })
-  }
-
-  const year = Number(match[1])
-  const month = Number(match[2])
-  const day = Number(match[3])
-  const date = new Date(year, month - 1, day, 23, 59, 59)
-  if (
-    Number.isNaN(date.getTime()) ||
-    date.getFullYear() !== year ||
-    date.getMonth() !== month - 1 ||
-    date.getDate() !== day
-  ) {
-    throw Object.assign(new Error('租赁截止日期不合法'), { status: 400 })
-  }
-
-  const now = new Date()
-  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate())
-  if (date < todayStart) {
-    throw Object.assign(new Error('租赁截止日期不能早于今天'), { status: 400 })
-  }
-
-  return `${text} 23:59:59`
 }
 
 function buildVehicleStats(items) {

@@ -38,6 +38,7 @@ import UxIcon from '../../components/uxbox/UxIcon.vue'
 import { getUxRoute } from '../../data/uxbox'
 
 const menuItems = [
+  { title: '功能开关', desc: '管理用户可用的自助功能', pageId: 'admin_features', icon: 'settings' },
   { title: '用户管理', desc: '新增用户、分配角色和小车权限', pageId: 'admin_users', icon: 'user' },
   { title: '车辆管理', desc: '查看车辆状态，维护车辆和扣费规则', pageId: 'admin_vehicles', icon: 'truck' },
   { title: '流水明细', desc: '查看当前客户下的账户交易流水', pageId: 'admin_transactions', icon: 'list' },

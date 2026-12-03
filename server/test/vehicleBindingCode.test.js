@@ -29,6 +29,8 @@ test('车辆绑定码仅由本客户管理员发放，重发后旧码失效且�
     status: 'active'
   }
   let owner
+  let leaseExpiresAt = null
+  let selfLeaseEditing = true
   const reportedStatus = {
     connected: true,
     updatedAt: new Date().toISOString(),
@@ -53,9 +55,15 @@ test('车辆绑定码仅由本客户管理员发放，重发后旧码失效且�
       return [first === owner && second === vehicle.public_id && third === vehicle.customer_id ? [vehicle] : []]
     }
     if (sql.includes('DELETE uv FROM user_vehicles')) return [{ affectedRows: 0 }]
-    if (sql.includes('SELECT user_id FROM user_vehicles')) return [owner ? [{ user_id: owner }] : []]
+    if (sql.includes('FROM customer_feature_settings')) {
+      return [[{ feature_key: 'selfLeaseEditing', enabled: Number(selfLeaseEditing) }]]
+    }
+    if (sql.includes('SELECT user_id, lease_expires_at FROM user_vehicles')) {
+      return [owner ? [{ user_id: owner, lease_expires_at: leaseExpiresAt }] : []]
+    }
     if (sql.includes('INSERT INTO user_vehicles')) {
       assert.equal(second, vehicle.id)
+      if (!owner || params[3]) leaseExpiresAt = third
       owner = first
       return [{ affectedRows: 1 }]
     }
@@ -135,6 +143,11 @@ test('车辆绑定码仅由本客户管理员发放，重发后旧码失效且�
   vehicle.status = 'active'
   assert.equal(owner, user.id)
   assert.equal((await request(bindPath, user, 200, { bindingCode: second })).vehicle.id, bound.id)
+  leaseExpiresAt = '2026-01-01 23:59:59'
+  selfLeaseEditing = false
+  const rebound = await request(bindPath, user, 200, { bindingCode: second, leaseExpiresAt: '' })
+  assert.equal(rebound.vehicle.leaseExpiresAt, '2026-01-01 23:59:59')
+  assert.equal(leaseExpiresAt, '2026-01-01 23:59:59')
 
   await request('/api/vehicles/' + vehicle.id + '/status', user, 403)
   await request('/api/vehicles/' + bound.id + '/status', otherUser, 403)

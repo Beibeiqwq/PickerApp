@@ -23,7 +23,7 @@
               <text class="balance-unit">CNY</text>
             </view>
             <view class="balance-actions">
-              <button class="balance-button primary" @click="goRecharge">
+              <button v-if="features?.simulatedRecharge" class="balance-button primary" @click="goRecharge">
                 <UxIcon name="plus" :size="28" />
                 <text>充值</text>
               </button>
@@ -64,6 +64,7 @@
 </template>
 
 <script setup>
+import { useCustomerFeatures } from '../../stores/features'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import UxShell from '../../components/uxbox/UxShell.vue'
@@ -73,6 +74,7 @@ import { getCurrentUser } from '../../stores/session'
 import { logout } from '../../services/authApi'
 import { fetchProfile } from '../../services/profileApi'
 
+const { features } = useCustomerFeatures()
 const profile = reactive({
   id: '',
   username: '',

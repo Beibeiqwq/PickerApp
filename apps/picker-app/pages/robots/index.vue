@@ -79,15 +79,16 @@
         </view>
       </view>
 
-      <button class="ux-action-button ux-content-action" @click="goAdd">
+      <button v-if="henhouseId || features?.selfVehicleBinding" class="ux-action-button ux-content-action" @click="goAdd">
         <UxIcon name="plus" :size="30" />
-        <text>绑定捡蛋小车</text>
+        <text>{{ henhouseId ? '选择已有小车' : '绑定捡蛋小车' }}</text>
       </button>
     </view>
   </UxShell>
 </template>
 
 <script setup>
+import { useCustomerFeatures } from '../../stores/features'
 import { computed, ref } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import UxShell from '../../components/uxbox/UxShell.vue'
@@ -97,6 +98,7 @@ import { getUxRobotImage, getUxRoute } from '../../data/uxbox'
 import { getCurrentUser } from '../../stores/session'
 import { fetchVehicles } from '../../services/vehicleApi'
 
+const { features } = useCustomerFeatures()
 const vehicles = ref([])
 const loading = ref(false)
 const henhouseId = ref('')

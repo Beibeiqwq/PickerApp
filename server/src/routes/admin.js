@@ -5,6 +5,10 @@ import { newId, newVehicleBindingCode, newVehiclePublicId } from '../utils/ids.j
 import { createPasswordHash } from '../utils/password.js'
 import { asyncHandler } from '../utils/asyncHandler.js'
 import { httpError } from '../utils/httpError.js'
+import {
+  isFeatureEnabled, loadCustomerFeatures, loadDefaultCustomerId, updateCustomerFeature
+} from '../services/featureService.js'
+import { updateAssignedVehicleLease } from '../services/leaseService.js'
 import { parseStatusJson } from '../utils/statusNormalizer.js'
 import { isVehicleOnline } from '../utils/vehicleOnline.js'
 import {
@@ -31,6 +35,25 @@ import {
 const router = Router()
 
 router.use(authenticate, requireAdmin)
+
+router.get('/features', asyncHandler(async (req, res) => {
+  const customerId = req.user.customer_id
+  const [features, defaultCustomerId] = await Promise.all([
+    loadCustomerFeatures(customerId),
+    loadDefaultCustomerId()
+  ])
+  const canManagePublicRegistration = customerId === defaultCustomerId
+  if (!canManagePublicRegistration) {
+    features.publicRegistration = await isFeatureEnabled(defaultCustomerId, 'publicRegistration')
+  }
+  res.set('Cache-Control', 'no-store').json({ data: { features, canManagePublicRegistration } })
+}))
+
+router.put('/features/:key', asyncHandler(async (req, res) => {
+  const { enabled } = req.body || {}
+  await updateCustomerFeature(req.user.customer_id, req.params.key, enabled)
+  res.json({ data: { enabled } })
+}))
 
 router.post('/announcements', asyncHandler(async (req, res) => {
   const title = String(req.body?.title || '').trim()
@@ -971,6 +994,17 @@ router.post('/vehicles/:vehicleId/deposit', asyncHandler(async (req, res) => {
   )
 
   res.json({ success: true })
+}))
+
+router.put('/users/:userId/vehicles/:vehicleId/lease', asyncHandler(async (req, res) => {
+  const { userId, vehicleId } = req.params
+  const result = await updateAssignedVehicleLease({
+    userId,
+    vehicleId,
+    customerId: req.user.customer_id,
+    value: req.body?.leaseExpiresAt
+  })
+  res.json(result)
 }))
 
 router.post('/users/:userId/vehicles', asyncHandler(async (req, res) => {

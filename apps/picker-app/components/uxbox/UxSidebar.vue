@@ -48,10 +48,11 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, onMounted } from 'vue'
 import { IS_H5, IS_WECHAT_MINI_PROGRAM } from '../../config/platform'
 import { getUxRoute, getUxSidebarGroups, resolveUxImageUrl } from '../../data/uxbox'
 import { logout } from '../../services/authApi'
+import { refreshCustomerFeatures, useCustomerFeatures } from '../../stores/features'
 import UxIcon from './UxIcon.vue'
 
 const props = defineProps({
@@ -64,7 +65,15 @@ const props = defineProps({
 const emit = defineEmits(['toggle', 'select'])
 
 const admin = computed(() => props.user.role === 'admin')
-const groups = computed(() => getUxSidebarGroups(admin.value))
+const { features } = useCustomerFeatures()
+const groups = computed(() => getUxSidebarGroups(admin.value).map((group) => ({
+  ...group,
+  items: group.items.filter((item) => item.pageId !== 'top_up_account' || features.value?.simulatedRecharge)
+})))
+
+onMounted(() => {
+  if (!admin.value) refreshCustomerFeatures()
+})
 const showCarMark = IS_H5 || IS_WECHAT_MINI_PROGRAM
 const avatar = computed(() => resolveUxImageUrl(props.user.avatarUrl))
 const parents = {

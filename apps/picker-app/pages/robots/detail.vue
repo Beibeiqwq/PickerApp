@@ -102,7 +102,7 @@
             </view>
 
             <view class="action-list">
-              <button class="ux-action-button" @click="goRecharge">
+              <button v-if="features?.simulatedRecharge" class="ux-action-button" @click="goRecharge">
                 <UxIcon name="wallet" :size="30" />
                 <text>充值</text>
               </button>
@@ -188,6 +188,7 @@
 </template>
 
 <script setup>
+import { useCustomerFeatures } from '../../stores/features'
 import { computed, ref } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import UxShell from '../../components/uxbox/UxShell.vue'
@@ -202,6 +203,7 @@ import { isAdmin } from '../../stores/session'
 import { request } from '../../services/request'
 // #endif
 
+const { features } = useCustomerFeatures()
 const vehicleId = ref('')
 const routeName = ref('')
 const routeHenhouseName = ref('')

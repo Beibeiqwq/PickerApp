@@ -4,6 +4,8 @@ import { query, withTransaction } from '../db.js'
 import { newId } from '../utils/ids.js'
 import { createPasswordHash, verifyPassword } from '../utils/password.js'
 import { asyncHandler } from '../utils/asyncHandler.js'
+import { httpError } from '../utils/httpError.js'
+import { isFeatureEnabled, loadDefaultCustomerId } from '../services/featureService.js'
 import { getPhoneNumberByCode } from '../services/wechatClient.js'
 
 const router = Router()
@@ -91,6 +93,11 @@ router.post('/wechat-phone-login', asyncHandler(async (req, res) => {
   })
 }))
 
+router.get('/registration-status', asyncHandler(async (req, res) => {
+  const customerId = await loadDefaultCustomerId()
+  res.set('Cache-Control', 'no-store').json({ enabled: await isFeatureEnabled(customerId, 'publicRegistration') })
+}))
+
 router.post('/register', asyncHandler(async (req, res) => {
   const phone = String(req.body?.phone || '').trim()
   const password = String(req.body?.password || '')
@@ -103,16 +110,23 @@ router.post('/register', asyncHandler(async (req, res) => {
     return res.status(400).json({ message: '手机号必须为11位数字' })
   }
 
-  const existing = await query(
-    `SELECT id FROM users WHERE username = ? OR phone = ? LIMIT 1`,
-    [phone, phone]
-  )
-  if (existing.length > 0) {
-    return res.status(409).json({ message: '手机号已注册' })
-  }
-
   const user = await withTransaction(async (connection) => {
-    const customerId = await getDefaultCustomerId(connection)
+    const execute = async (sql, params) => (await connection.execute(sql, params))[0]
+    let customerId = await loadDefaultCustomerId(execute)
+    if (!await isFeatureEnabled(customerId, 'publicRegistration', execute)) {
+      throw httpError(403, '公开注册已关闭，请联系管理员开户')
+    }
+
+    const existing = await execute(
+      'SELECT id FROM users WHERE username = ? OR phone = ? LIMIT 1',
+      [phone, phone]
+    )
+    if (existing.length > 0) throw httpError(409, '手机号已注册')
+
+    if (!customerId) {
+      customerId = newId()
+      await execute('INSERT INTO customers (id, name) VALUES (?, ?)', [customerId, '默认客户'])
+    }
     const userId = newId()
     const clientUser = {
       id: userId,
@@ -144,19 +158,5 @@ router.get('/me', authenticate, (req, res) => {
 router.post('/logout', authenticate, (req, res) => {
   res.json({ success: true })
 })
-
-async function getDefaultCustomerId(connection) {
-  const [rows] = await connection.execute(
-    `SELECT id FROM customers WHERE status = 'active' ORDER BY created_at ASC LIMIT 1`
-  )
-  if (rows.length > 0) return rows[0].id
-
-  const customerId = newId()
-  await connection.execute(
-    `INSERT INTO customers (id, name) VALUES (?, ?)`,
-    [customerId, '默认客户']
-  )
-  return customerId
-}
 
 export default router

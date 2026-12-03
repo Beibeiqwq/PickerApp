@@ -81,6 +81,13 @@
 
       </template>
 
+      <view v-else-if="featuresFailed" class="ux-card">
+        <text class="ux-section-desc">无法读取车辆绑定状态</text>
+        <button class="ux-action-button ghost" @click="refreshCustomerFeatures">重试</button>
+      </view>
+      <view v-else-if="!features?.selfVehicleBinding" class="ux-card">
+        <text>{{ features ? '车辆自助绑定已关闭，请联系管理员分配车辆' : '正在读取车辆绑定状态…' }}</text>
+      </view>
       <template v-else>
         <view class="ux-card">
           <view class="section-title-row">
@@ -102,7 +109,7 @@
               @confirm="handleBind"
             />
           </view>
-          <view class="ux-field">
+          <view v-if="features.selfLeaseEditing" class="ux-field">
             <view class="ux-label">
               <UxIcon name="activity" :size="28" />
               <text>租赁截止</text>
@@ -113,7 +120,7 @@
               </view>
             </picker>
           </view>
-          <button v-if="leaseExpiresDate" class="clear-date-button" @click="clearLeaseDate">
+          <button v-if="features.selfLeaseEditing && leaseExpiresDate" class="clear-date-button" @click="clearLeaseDate">
             清除截止日期
           </button>
           <button class="ux-action-button" :loading="binding" @click="handleBind">
@@ -127,6 +134,7 @@
 </template>
 
 <script setup>
+import { useCustomerFeatures } from '../../stores/features'
 import { computed, ref } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import UxShell from '../../components/uxbox/UxShell.vue'
@@ -136,6 +144,7 @@ import { getUxRobotImage, getUxRoute } from '../../data/uxbox'
 import { addHenhouseVehicle, payVehicleDeposit } from '../../services/businessApi'
 import { bindVehicleByCode, fetchVehicles } from '../../services/vehicleApi'
 
+const { features, featuresFailed, refreshCustomerFeatures } = useCustomerFeatures()
 const bindingCode = ref('')
 const leaseExpiresDate = ref('')
 const henhouseId = ref('')
@@ -188,7 +197,7 @@ async function handleAddToHenhouse(item) {
 }
 
 async function handleBind() {
-  if (binding.value) return
+  if (binding.value || !features.value?.selfVehicleBinding) return
   const code = bindingCode.value.trim()
   if (!code) {
     uni.showToast({ title: '请输入绑定码', icon: 'none' })
@@ -197,9 +206,10 @@ async function handleBind() {
 
   binding.value = true
   try {
-    const result = await bindVehicleByCode(code, leaseExpiresDate.value)
+    const result = await bindVehicleByCode(code, features.value?.selfLeaseEditing ? leaseExpiresDate.value : undefined)
     handleBindSuccess(result.vehicle)
   } catch (error) {
+    if (error.statusCode === 403) void refreshCustomerFeatures()
     uni.showToast({ title: error.message || '绑定失败', icon: 'none' })
   } finally {
     binding.value = false

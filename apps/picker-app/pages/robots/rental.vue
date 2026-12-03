@@ -49,13 +49,14 @@
             </view>
             <view class="date-cell">
               <text class="date-label">租赁截止</text>
-              <picker mode="date" :value="dateInputValue(item.leaseExpiresAt)" @change="handleLeaseDateChange(item, $event)">
+              <picker v-if="features?.selfLeaseEditing" mode="date" :value="dateInputValue(item.leaseExpiresAt)" :disabled="Boolean(savingLeaseVehicleId)" @change="handleLeaseDateChange(item, $event)">
                 <view class="date-picker-inline">
                   <text class="date-value">{{ dateText(item.leaseExpiresAt) || '长期租赁' }}</text>
                 </view>
               </picker>
+              <text v-else class="date-value">{{ dateText(item.leaseExpiresAt) || '长期租赁' }}</text>
               <button
-                v-if="item.leaseExpiresAt"
+                v-if="features?.selfLeaseEditing && item.leaseExpiresAt"
                 class="clear-lease-button"
                 :loading="savingLeaseVehicleId === item.id"
                 :disabled="Boolean(savingLeaseVehicleId)"
@@ -80,7 +81,7 @@
               <UxIcon name="card" :size="24" />
               <text>押金</text>
             </button>
-            <button class="action-button primary" @click="goRecharge">
+            <button v-if="features?.simulatedRecharge" class="action-button primary" @click="goRecharge">
               <UxIcon name="plus" :size="24" />
               <text>充值</text>
             </button>
@@ -90,13 +91,14 @@
 
       <view class="bottom-actions">
         <button class="bottom-button ghost" @click="goBackToDetail">返回小车详情</button>
-        <button class="bottom-button primary" @click="goRecharge">充值账户</button>
+        <button v-if="features?.simulatedRecharge" class="bottom-button primary" @click="goRecharge">充值账户</button>
       </view>
     </view>
   </UxShell>
 </template>
 
 <script setup>
+import { useCustomerFeatures } from '../../stores/features'
 import { computed, onMounted, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import UxShell from '../../components/uxbox/UxShell.vue'
@@ -104,6 +106,7 @@ import UxIcon from '../../components/uxbox/UxIcon.vue'
 import { getUxRoute } from '../../data/uxbox'
 import { fetchVehicles, updateVehicleLease } from '../../services/vehicleApi'
 
+const { features, refreshCustomerFeatures } = useCustomerFeatures()
 const vehicleId = ref('')
 const vehicles = ref([])
 const loading = ref(false)
@@ -217,7 +220,7 @@ async function clearLeaseDate(item) {
 }
 
 async function saveLeaseDate(item, leaseExpiresAt) {
-  if (!item?.id || savingLeaseVehicleId.value) return
+  if (!features.value?.selfLeaseEditing || !item?.id || savingLeaseVehicleId.value) return
   savingLeaseVehicleId.value = item.id
   try {
     const result = await updateVehicleLease(item.id, leaseExpiresAt)
@@ -231,6 +234,7 @@ async function saveLeaseDate(item, leaseExpiresAt) {
     uni.showToast({ title: leaseExpiresAt ? '租期已更新' : '已设为长期租赁', icon: 'success' })
     await loadVehicles()
   } catch (error) {
+    if (error.statusCode === 403) void refreshCustomerFeatures()
     uni.showToast({ title: error.message || '保存失败', icon: 'none' })
   } finally {
     savingLeaseVehicleId.value = ''

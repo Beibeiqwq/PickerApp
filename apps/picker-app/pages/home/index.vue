@@ -16,7 +16,7 @@
           </view>
           <view class="balance-actions">
             <button class="small-button ghost" @click="goAccount">查看详情</button>
-            <button class="small-button" @click="goRecharge">充值</button>
+            <button v-if="features?.simulatedRecharge" class="small-button" @click="goRecharge">充值</button>
           </view>
         </view>
       </view>
@@ -116,6 +116,7 @@
 </template>
 
 <script setup>
+import { useCustomerFeatures } from '../../stores/features'
 import { computed, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import HomeOverview from '../../components/uxbox/HomeOverview.vue'
@@ -136,6 +137,7 @@ import { fetchVehicles } from '../../services/vehicleApi'
 import { adminMoney } from '../../utils/adminDisplay'
 import { adminVehicleStats } from '../../utils/adminVehicle'
 
+const { features } = useCustomerFeatures()
 const balanceCents = ref(0)
 const profile = ref(getCurrentUser() || {})
 const vehicles = ref([])

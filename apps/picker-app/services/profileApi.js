@@ -20,14 +20,6 @@ export async function updateProfile(payload) {
   return profile
 }
 
-export async function requestPhoneCode(phone) {
-  return request({
-    url: '/api/me/phone-code',
-    method: 'POST',
-    data: { phone }
-  })
-}
-
 export async function fetchBilling() {
   const data = await request({
     url: '/api/me/billing',

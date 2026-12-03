@@ -10,7 +10,7 @@
           </view>
 
           <view class="account-actions">
-            <button class="ux-action-button" @click="goRecharge">账户充值</button>
+            <button v-if="features?.simulatedRecharge" class="ux-action-button" @click="goRecharge">账户充值</button>
             <button class="ux-action-button ghost" @click="goHistory">充值历史</button>
           </view>
 
@@ -72,12 +72,14 @@
 </template>
 
 <script setup>
+import { useCustomerFeatures } from '../../stores/features'
 import { computed, onMounted, reactive, ref } from 'vue'
 import UxShell from '../../components/uxbox/UxShell.vue'
 import { getUxRoute } from '../../data/uxbox'
 import { fetchDeposits } from '../../services/businessApi'
 import { fetchBilling, fetchProfile, fetchTransactions } from '../../services/profileApi'
 
+const { features } = useCustomerFeatures()
 const PAGE_SIZE = 20
 const balanceCents = ref(0)
 const transactions = ref([])

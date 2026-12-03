@@ -24,7 +24,7 @@
           </view>
           <view class="fleet-actions">
             <button class="fleet-button" :disabled="loading" @click="loadVehicles">刷新</button>
-            <button class="fleet-button" @click="bindVehicle">绑定车辆</button>
+            <button class="fleet-button" @click="goAssignVehicle">分配车辆</button>
             <button class="fleet-button primary" :aria-expanded="showCreate" @click="showCreate = !showCreate">
               {{ showCreate ? '收起表单' : '新增车辆' }}
             </button>
@@ -214,8 +214,8 @@ function editVehicle(vehicle) {
   uni.navigateTo({ url: getUxRoute('admin_vehicle_detail') + '?id=' + encodeURIComponent(vehicle.id) })
 }
 
-function bindVehicle() {
-  uni.navigateTo({ url: getUxRoute('add_picker_robot') })
+function goAssignVehicle() {
+  uni.navigateTo({ url: getUxRoute('admin_users') })
 }
 
 function statusText(vehicle) {

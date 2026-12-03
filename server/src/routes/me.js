@@ -4,12 +4,12 @@ import { authenticate } from '../middleware/auth.js'
 import { query, withTransaction } from '../db.js'
 import { asyncHandler } from '../utils/asyncHandler.js'
 import { httpError } from '../utils/httpError.js'
+import { isFeatureEnabled, loadCustomerFeatures } from '../services/featureService.js'
 import { buildBillingSource, fetchOverdueItemsForUser, settleOverdueForUser } from '../services/billingService.js'
 import { nextOrderNo, ORDER_PREFIX } from '../services/orderService.js'
 import { publishVehicleStatusSnapshots } from '../ws/statusHub.js'
 
 const router = Router()
-const PHONE_CODE_TTL_MS = 5 * 60 * 1000
 const PAYMENT_METHODS = new Set(['wechat', 'alipay', 'bank'])
 const TRANSACTION_TYPES = new Set(['recharge', 'deduct', 'adjust'])
 const PAYMENT_METHOD_LABELS = {
@@ -23,9 +23,13 @@ const RECHARGE_BONUS_CENTS = new Map([
   [50000, 4000],
   [100000, 10000]
 ])
-const phoneVerifyCodes = new Map()
 
 router.use(authenticate)
+
+router.get('/features', asyncHandler(async (req, res) => {
+  const { simulatedRecharge, selfVehicleBinding, selfLeaseEditing } = await loadCustomerFeatures(req.user.customer_id)
+  res.set('Cache-Control', 'no-store').json({ data: { simulatedRecharge, selfVehicleBinding, selfLeaseEditing } })
+}))
 
 router.get('/profile', asyncHandler(async (req, res) => {
   const user = await loadActiveUserProfile(req.user.id)
@@ -34,36 +38,9 @@ router.get('/profile', asyncHandler(async (req, res) => {
   res.json({ data: toClientProfile(user) })
 }))
 
-router.post('/phone-code', asyncHandler(async (req, res) => {
-  const phone = String(req.body?.phone || '').trim()
-  if (!phone) return res.status(400).json({ message: '手机号必填' })
-
-  const user = await loadActiveUserProfile(req.user.id)
-  if (!user) return res.status(401).json({ message: '登录已失效' })
-  if (phone === (user.phone || '')) {
-    return res.status(400).json({ message: '手机号未变化' })
-  }
-
-  const existing = await query(
-    `SELECT id FROM users WHERE (username = ? OR phone = ?) AND id != ? LIMIT 1`,
-    [phone, phone, req.user.id]
-  )
-  if (existing.length > 0) {
-    return res.status(409).json({ message: '手机号已被占用' })
-  }
-
-  const code = String(randomInt(0, 1000000)).padStart(6, '0')
-  phoneVerifyCodes.set(phoneCodeKey(req.user.id, phone), {
-    code,
-    expiresAt: Date.now() + PHONE_CODE_TTL_MS
-  })
-
-  res.json({
-    message: '验证码已生成',
-    debugCode: code,
-    expiresInSeconds: Math.floor(PHONE_CODE_TTL_MS / 1000)
-  })
-}))
+router.post('/phone-code', (req, res) => {
+  res.status(403).json({ message: '自助换绑手机号已停用，请联系管理员' })
+})
 
 router.put('/profile', asyncHandler(async (req, res) => {
   const forbiddenFields = ['id', 'customerId', 'role', 'balanceCents', 'username']
@@ -73,51 +50,23 @@ router.put('/profile', asyncHandler(async (req, res) => {
   }
 
   const displayName = String(req.body?.displayName || '').trim()
-  const phone = String(req.body?.phone || '').trim()
   const email = String(req.body?.email || '').trim()
-  const phoneCode = String(req.body?.phoneCode || '').trim()
-
-  if (!displayName || !phone) {
-    return res.status(400).json({ message: '昵称和手机号必填' })
-  }
+  if (!displayName) return res.status(400).json({ message: '昵称必填' })
 
   const currentUser = await loadActiveUserProfile(req.user.id)
   if (!currentUser) return res.status(401).json({ message: '登录已失效' })
-  const phoneChanged = phone !== (currentUser.phone || '')
-
-  const existing = await query(
-    `SELECT id FROM users WHERE (username = ? OR phone = ?) AND id != ? LIMIT 1`,
-    [phone, phone, req.user.id]
-  )
-  if (existing.length > 0) {
-    return res.status(409).json({ message: '手机号已被占用' })
-  }
-
-  if (phoneChanged && !consumePhoneCode(req.user.id, phone, phoneCode)) {
-    return res.status(400).json({ message: '验证码错误或已过期' })
+  if (Object.hasOwn(req.body, 'phone') && String(req.body.phone ?? '').trim() !== (currentUser.phone || '')) {
+    return res.status(403).json({ message: '自助换绑手机号已停用，请联系管理员' })
   }
 
   await query(
-    `UPDATE users
-     SET username = ?, display_name = ?, phone = ?, email = ?
-     WHERE id = ? AND status = 'active'`,
-    [phone, displayName, phone, email, req.user.id]
+    `UPDATE users SET display_name = ?, email = ? WHERE id = ? AND status = 'active'`,
+    [displayName, email, req.user.id]
   )
 
   const user = await loadActiveUserProfile(req.user.id)
   res.json({ data: toClientProfile(user) })
 }))
-
-function phoneCodeKey(userId, phone) {
-  return `${userId}:${phone}`
-}
-
-function consumePhoneCode(userId, phone, code) {
-  const key = phoneCodeKey(userId, phone)
-  const record = phoneVerifyCodes.get(key)
-  phoneVerifyCodes.delete(key)
-  return Boolean(record && record.expiresAt >= Date.now() && record.code === code)
-}
 
 async function loadActiveUserProfile(userId) {
   const rows = await query(
@@ -228,6 +177,10 @@ router.post('/recharge', asyncHandler(async (req, res) => {
   let orderNo = ''
 
   await withTransaction(async (connection) => {
+    const execute = async (sql, params) => (await connection.execute(sql, params))[0]
+    if (!await isFeatureEnabled(req.user.customer_id, 'simulatedRecharge', execute)) {
+      throw httpError(403, '模拟充值已关闭')
+    }
     const [users] = await connection.execute(
       `SELECT balance_cents
        FROM users
