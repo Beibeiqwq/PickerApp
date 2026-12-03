@@ -647,8 +647,14 @@ button text {
   gap: 22rpx;
 }
 
+/* #ifdef MP-WEIXIN */
+.ux-grid-responsive > view,
+.ux-grid-two > view,
+/* #endif */
+/* #ifndef MP-WEIXIN */
 .ux-grid-responsive > *,
 .ux-grid-two > *,
+/* #endif */
 .ux-split-panel {
   min-width: 0;
 }

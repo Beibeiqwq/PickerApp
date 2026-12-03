@@ -123,10 +123,12 @@
   box-sizing: border-box;
 }
 
+/* #ifndef MP-WEIXIN */
 .finance-row > * {
   min-width: 0;
   overflow-wrap: anywhere;
 }
+/* #endif */
 
 .finance-head {
   min-height: 40px;

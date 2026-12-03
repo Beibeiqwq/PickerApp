@@ -489,7 +489,14 @@ function formatTime(value) {
   box-sizing: border-box;
 }
 
-.message-row > * {
+/* #ifdef MP-WEIXIN */
+.message-row > view,
+.message-row > text
+/* #endif */
+/* #ifndef MP-WEIXIN */
+.message-row > *
+/* #endif */
+{
   min-width: 0;
   overflow-wrap: anywhere;
 }

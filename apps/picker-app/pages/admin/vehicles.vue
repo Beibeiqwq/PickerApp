@@ -435,7 +435,13 @@ function billingEnabled(vehicle) {
   padding: 10px 16px;
 }
 
-.fleet-row > * {
+/* #ifdef MP-WEIXIN */
+.fleet-row > view
+/* #endif */
+/* #ifndef MP-WEIXIN */
+.fleet-row > *
+/* #endif */
+{
   min-width: 0;
   overflow-wrap: anywhere;
 }
