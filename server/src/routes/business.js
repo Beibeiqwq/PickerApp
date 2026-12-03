@@ -1,11 +1,9 @@
-import { randomInt } from 'node:crypto'
 import { Router } from 'express'
 import { authenticate, canAccessVehicle, resolveVehicleAccess } from '../middleware/auth.js'
 import { query, withTransaction } from '../db.js'
 import { asyncHandler } from '../utils/asyncHandler.js'
 import { httpError } from '../utils/httpError.js'
 import { newId } from '../utils/ids.js'
-import { createPasswordHash } from '../utils/password.js'
 import { parseStatusJson } from '../utils/statusNormalizer.js'
 import { isVehicleOnline } from '../utils/vehicleOnline.js'
 import { formatMoney, runBillingForUser } from '../services/billingService.js'
@@ -24,73 +22,10 @@ import {
 } from '../services/messageService.js'
 
 const router = Router()
-const RESET_CODE_TTL_MINUTES = 10
 
-router.post('/password-reset/code', asyncHandler(async (req, res) => {
-  const phone = String(req.body?.phone || '').trim()
-  if (!phone) return res.status(400).json({ message: '手机号必填' })
-
-  const users = await query(
-    `SELECT id, customer_id
-     FROM users
-     WHERE (username = ? OR phone = ?) AND status = 'active'
-     LIMIT 1`,
-    [phone, phone]
-  )
-  const user = users[0]
-  if (!user) return res.status(404).json({ message: '账号不存在' })
-
-  const code = String(randomInt(0, 1000000)).padStart(6, '0')
-  await query(
-    `INSERT INTO password_reset_codes (customer_id, user_id, phone, code, expires_at)
-     VALUES (?, ?, ?, ?, DATE_ADD(NOW(), INTERVAL ? MINUTE))`,
-    [user.customer_id, user.id, phone, code, RESET_CODE_TTL_MINUTES]
-  )
-
-  res.json({
-    message: '验证码已生成',
-    debugCode: code,
-    expiresInMinutes: RESET_CODE_TTL_MINUTES
-  })
-}))
-
-router.post('/password-reset/confirm', asyncHandler(async (req, res) => {
-  const phone = String(req.body?.phone || '').trim()
-  const code = String(req.body?.code || '').trim()
-  const password = String(req.body?.password || '')
-  if (!phone || !code || !password) {
-    return res.status(400).json({ message: '手机号、验证码和新密码必填' })
-  }
-
-  await withTransaction(async (connection) => {
-    const [codes] = await connection.execute(
-      `SELECT c.id, c.user_id, c.customer_id
-       FROM password_reset_codes c
-       JOIN users u ON u.id = c.user_id AND u.status = 'active'
-       WHERE c.phone = ?
-         AND c.code = ?
-         AND c.used_at IS NULL
-         AND c.expires_at >= NOW()
-       ORDER BY c.created_at DESC
-       LIMIT 1
-       FOR UPDATE`,
-      [phone, code]
-    )
-    const record = codes[0]
-    if (!record) throw httpError(400, '验证码错误或已过期')
-
-    await connection.execute(
-      `UPDATE users SET password_hash = ? WHERE id = ? AND customer_id = ?`,
-      [createPasswordHash(password), record.user_id, record.customer_id]
-    )
-    await connection.execute(
-      `UPDATE password_reset_codes SET used_at = NOW() WHERE id = ?`,
-      [record.id]
-    )
-  })
-
-  res.json({ success: true })
-}))
+router.post(['/password-reset/code', '/password-reset/confirm'], (req, res) => {
+  res.status(403).json({ message: '找回密码功能已停用，请联系管理员' })
+})
 
 router.use(authenticate)
 

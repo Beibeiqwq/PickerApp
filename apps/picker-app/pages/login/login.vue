@@ -55,8 +55,6 @@
 
     <view class="login-footer">
       <text class="footer-link" @click="goRegister">注册账户</text>
-      <view class="footer-line"></view>
-      <text class="footer-link" @click="goForgot">忘记密码</text>
       <text class="footer-tip">登录即表示您同意我们的服务条款</text>
     </view>
   </view>
@@ -133,10 +131,6 @@ function validateForm() {
 
 function goRegister() {
   uni.navigateTo({ url: '/pages/register/index' })
-}
-
-function goForgot() {
-  uni.navigateTo({ url: '/pages/forgot-password/index' })
 }
 
 function showPending(name) {
@@ -279,12 +273,6 @@ function showPending(name) {
   color: #0f8f99;
   font-size: 26rpx;
   font-weight: 800;
-}
-
-.footer-line {
-  width: 1rpx;
-  height: 28rpx;
-  background: #d7dee8;
 }
 
 .footer-tip {
