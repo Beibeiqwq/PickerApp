@@ -1,10 +1,9 @@
 <template>
   <view class="ux-sidebar" :class="{ 'ux-sidebar-collapsed': collapsed, 'ux-sidebar-in-drawer': drawer }">
     <view class="ux-sidebar-brand">
-      <view v-if="!collapsed && showCarMark" class="ux-sidebar-avatar ux-sidebar-brand-mark" aria-hidden="true">
+      <view v-if="!collapsed" class="ux-sidebar-avatar ux-sidebar-brand-mark" aria-hidden="true">
         <UxIcon name="car" :size="48" />
       </view>
-      <image v-else-if="!collapsed" class="ux-sidebar-avatar" src="/static/logo.png" mode="aspectFill" />
       <view v-if="!collapsed">
         <text class="ux-sidebar-name">智捡管家</text>
         <text class="ux-sidebar-caption">{{ terminalLabel }}</text>
@@ -32,10 +31,10 @@
     </scroll-view>
 
     <view class="ux-sidebar-user">
-      <view v-if="showCarMark && !avatar" class="ux-sidebar-avatar ux-sidebar-profile-mark" aria-hidden="true">
+      <view v-if="!avatar" class="ux-sidebar-avatar ux-sidebar-profile-mark" aria-hidden="true">
         <UxIcon name="car" :size="48" />
       </view>
-      <image v-else class="ux-sidebar-avatar" :src="avatar || '/static/logo.png'" mode="aspectFill" />
+      <image v-else class="ux-sidebar-avatar" :src="avatar" mode="aspectFill" />
       <view v-if="!collapsed" class="ux-sidebar-user-copy">
         <text class="ux-sidebar-name">{{ user.displayName || user.phone || '当前用户' }}</text>
         <text class="ux-sidebar-caption">{{ admin ? '管理员' : '普通用户' }}</text>
@@ -49,7 +48,6 @@
 
 <script setup>
 import { computed, onMounted } from 'vue'
-import { IS_H5, IS_WECHAT_MINI_PROGRAM } from '../../config/platform'
 import { getUxRoute, getUxSidebarGroups, resolveUxImageUrl } from '../../data/uxbox'
 import { logout } from '../../services/authApi'
 import { refreshCustomerFeatures, useCustomerFeatures } from '../../stores/features'
@@ -74,7 +72,6 @@ const groups = computed(() => getUxSidebarGroups(admin.value).map((group) => ({
 onMounted(() => {
   if (!admin.value) refreshCustomerFeatures()
 })
-const showCarMark = IS_H5 || IS_WECHAT_MINI_PROGRAM
 const avatar = computed(() => resolveUxImageUrl(props.user.avatarUrl))
 const parents = {
   'pages/admin/index': 'home_dashboard',
