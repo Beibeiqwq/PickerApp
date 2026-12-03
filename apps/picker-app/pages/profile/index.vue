@@ -16,6 +16,12 @@
             </view>
           </view>
 
+          <!-- #ifdef MP-WEIXIN -->
+          <view class="ux-card">
+            <LegalLinks />
+          </view>
+          <!-- #endif -->
+
           <view v-if="!adminMode" class="balance-preview">
             <text class="balance-label">账户余额</text>
             <view class="balance-row">
@@ -69,6 +75,9 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import UxShell from '../../components/uxbox/UxShell.vue'
 import UxIcon from '../../components/uxbox/UxIcon.vue'
+// #ifdef MP-WEIXIN
+import LegalLinks from '../../components/uxbox/LegalLinks.vue'
+// #endif
 import { UX_ADMIN_FUNCTIONS, getUxRoute } from '../../data/uxbox'
 import { getCurrentUser } from '../../stores/session'
 import { logout } from '../../services/authApi'
