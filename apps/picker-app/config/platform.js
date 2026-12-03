@@ -28,7 +28,16 @@ export const ENABLE_APP_PUSH = isAppPlus
 export function getRuntimePlatformInfo() {
   let sys = {}
   try {
+    // #ifdef MP-WEIXIN
+    sys = uni.getDeviceInfo() || {}
+    const platform = String(sys.platform || sys.osName || '').toLowerCase()
+    if (platform === 'ohos' || platform === 'harmonyos') {
+      sys = { ...sys, osName: 'harmonyos' }
+    }
+    // #endif
+    // #ifndef MP-WEIXIN
     sys = uni.getSystemInfoSync() || {}
+    // #endif
   } catch {
     sys = {}
   }
@@ -47,6 +56,9 @@ export function getRuntimePlatformInfo() {
   let terminalLabel = '移动终端'
   if (isWechatMiniProgram) {
     terminalLabel = '微信小程序'
+    // #ifdef MP-WEIXIN
+    if (osRaw === 'harmonyos') terminalLabel = 'HarmonyOS 微信小程序'
+    // #endif
   } else if (isH5) {
     terminalLabel = Number(sys.windowWidth || 1280) >= 768 ? 'PC 网页端' : '移动网页端'
   } else if (isTablet) {

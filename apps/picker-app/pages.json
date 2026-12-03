@@ -42,9 +42,11 @@
     "navigationBarBackgroundColor": "#ffffff",
     "backgroundColor": "#f6f8fb",
     "pageOrientation": "auto",
+    // #ifndef MP-WEIXIN
     "rpxCalcMaxDeviceWidth": 540,
     "rpxCalcBaseDeviceWidth": 375,
     "rpxCalcIncludeWidth": 750
+    // #endif
   },
   "uniIdRouter": {}
 }

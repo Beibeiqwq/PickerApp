@@ -35,7 +35,12 @@ let listenerInitialized = false
 export function refreshViewport(resizeSize = null) {
   let sys = {}
   try {
+    // #ifdef MP-WEIXIN
+    sys = uni.getWindowInfo() || {}
+    // #endif
+    // #ifndef MP-WEIXIN
     sys = uni.getSystemInfoSync() || {}
+    // #endif
   } catch {
     sys = {}
   }
