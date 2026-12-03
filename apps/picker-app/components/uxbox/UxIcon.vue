@@ -214,6 +214,23 @@ const iconUrl = computed(() => {
 
 const iconStyle = computed(() => {
   const value = Number(props.size) || 36
+  // #ifdef MP-WEIXIN
+  const maskImage = `url(${iconUrl.value})`
+  return {
+    width: `${value}rpx`,
+    height: `${value}rpx`,
+    backgroundColor: 'currentColor',
+    '-webkit-mask-image': maskImage,
+    '-webkit-mask-size': 'contain',
+    '-webkit-mask-position': 'center',
+    '-webkit-mask-repeat': 'no-repeat',
+    maskImage,
+    maskSize: 'contain',
+    maskPosition: 'center',
+    maskRepeat: 'no-repeat'
+  }
+  // #endif
+  // #ifndef MP-WEIXIN
   const mask = `url("${iconUrl.value}") center / contain no-repeat`
   return {
     width: `${value}rpx`,
@@ -222,6 +239,7 @@ const iconStyle = computed(() => {
     WebkitMask: mask,
     mask
   }
+  // #endif
 })
 </script>
 
