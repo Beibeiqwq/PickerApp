@@ -1,6 +1,8 @@
 {
   "pages": [
     { "path": "pages/index/index", "style": { "navigationStyle": "custom", "navigationBarTitleText": "启动" } },
+    { "path": "pages/legal/terms", "style": { "navigationStyle": "custom", "navigationBarTitleText": "用户服务协议" } },
+    { "path": "pages/legal/privacy", "style": { "navigationStyle": "custom", "navigationBarTitleText": "隐私政策" } },
     { "path": "pages/login/login", "style": { "navigationStyle": "custom", "navigationBarTitleText": "登录" } },
     { "path": "pages/register/index", "style": { "navigationStyle": "custom", "navigationBarTitleText": "用户注册" } },
     { "path": "pages/home/index", "style": { "navigationStyle": "custom", "navigationBarTitleText": "首页概览" } },

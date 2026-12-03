@@ -48,6 +48,7 @@
           <UxIcon name="user" :size="28" />
           <text>手机号快速验证</text>
         </button>
+        <text class="wechat-phone-tip">授权后使用微信提供的手机号匹配已有账号，也可使用密码登录。</text>
         <!-- #endif -->
         <button class="quick-button" @click="showPending('验证码登录')">验证码登录</button>
       </view>
@@ -55,7 +56,7 @@
 
     <view class="login-footer">
       <text v-if="registrationEnabled" class="footer-link" @click="goRegister">注册账户</text>
-      <text class="footer-tip">登录即表示您同意我们的服务条款</text>
+      <LegalLinks />
     </view>
   </view>
 </template>
@@ -63,6 +64,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { useViewport } from '../../stores/viewport'
+import LegalLinks from '../../components/uxbox/LegalLinks.vue'
 import UxIcon from '../../components/uxbox/UxIcon.vue'
 import { login } from '../../services/authApi'
 import { useRegistrationStatus } from '../../stores/features'
@@ -277,12 +279,11 @@ function showPending(name) {
   font-weight: 800;
 }
 
-.footer-tip {
-  width: 100%;
-  margin-top: 6rpx;
-  color: #98a2b3;
-  text-align: center;
-  font-size: 22rpx;
+.wechat-phone-tip {
+  grid-column: 1 / -1;
+  font-size: 24rpx;
+  line-height: 1.5;
+  color: #56647a;
 }
 
 .login-hero-text {

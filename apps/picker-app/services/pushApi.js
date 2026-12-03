@@ -63,7 +63,11 @@ export async function requestWechatSubscriptions(templates) {
   })
   if (Object.keys(results).length === 0) throw new Error('没有有效的订阅结果')
 
-  await bindWechatAccount()
+  if (Object.values(results).includes('accept')) {
+    await bindWechatAccount()
+  } else if (!(await fetchWechatSubscriptions()).bound) {
+    return results
+  }
   await request({
     url: '/api/wechat/subscriptions',
     method: 'POST',
@@ -75,6 +79,7 @@ export async function requestWechatSubscriptions(templates) {
 }
 
 // #ifdef APP-PLUS
+const PUSH_CLIENT_KEY = 'picker_push_client_id'
 let binding = null
 let pushListening = false
 
@@ -101,11 +106,8 @@ function appPushRequest(url, data, token = getToken()) {
 }
 // #endif
 
-export async function bindPushAccount() {
-  // #ifdef MP-WEIXIN
-  return bindWechatAccount()
-  // #endif
-  // #ifdef APP-PLUS
+// #ifdef APP-PLUS
+async function bindAppPushAccount() {
   const token = getToken()
   if (!token) return { bound: false, platform: PLATFORM }
   if (binding?.token === token) return binding.promise
@@ -113,13 +115,15 @@ export async function bindPushAccount() {
     const clientId = await getPushClientId()
     if (getToken() !== token) return { bound: false, platform: PLATFORM }
     const device = getRuntimePlatformInfo()
-    return appPushRequest('/api/push/register-device', {
+    const result = await appPushRequest('/api/push/register-device', {
       clientId,
       platform: device.isIOS ? 'ios' : 'android',
       deviceBrand: device.brand,
       deviceModel: device.model,
       osVersion: device.osVersion
     }, token)
+    if (getToken() === token) uni.setStorageSync(PUSH_CLIENT_KEY, clientId)
+    return result
   })()
   binding = { token, promise }
   try {
@@ -127,19 +131,26 @@ export async function bindPushAccount() {
   } finally {
     if (binding?.promise === promise) binding = null
   }
-  // #endif
-  return { bound: false, platform: PLATFORM }
 }
+// #endif
 
 export async function unbindPushAccount() {
   // #ifdef APP-PLUS
   const token = getToken()
   if (!token) return
-  const clientId = await getPushClientId()
   if (binding?.token === token) {
     await binding.promise.catch(() => {})
   }
-  return appPushRequest('/api/push/unregister-device', { clientId }, token)
+
+  let clientId = uni.getStorageSync(PUSH_CLIENT_KEY)
+  if (!clientId) {
+    const data = await appPushRequest('/api/push/status', undefined, token)
+    if (!data.devices?.some((device) => device.enabled)) return
+    clientId = await getPushClientId()
+  }
+  const result = await appPushRequest('/api/push/unregister-device', { clientId }, token)
+  if (getToken() === token) uni.removeStorageSync(PUSH_CLIENT_KEY)
+  return result
   // #endif
 }
 
@@ -151,7 +162,7 @@ export async function fetchPushStatus() {
   const permission = checkSystemNotificationPermission()
   try {
     const data = await appPushRequest('/api/push/status')
-    const clientId = await getPushClientId().catch(() => '')
+    const clientId = uni.getStorageSync(PUSH_CLIENT_KEY)
     return {
       ...data,
       bound: Boolean(clientId && data.devices?.some((device) => device.clientId === clientId && device.enabled)),
@@ -173,7 +184,7 @@ export async function requestPushPermission(templates) {
     if (!(await openSystemNotificationSettings())) throw new Error('请在系统设置中开启通知')
     return { openedSettings: true }
   }
-  return bindPushAccount()
+  return bindAppPushAccount()
   // #endif
   return { configured: false, platform: PLATFORM }
 }

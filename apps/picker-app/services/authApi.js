@@ -1,6 +1,6 @@
 import { request } from './request'
 import { clearSession, setSession } from '../stores/session'
-import { bindPushAccount, unbindPushAccount } from './pushApi'
+import { unbindPushAccount } from './pushApi'
 
 export async function login(phone, password) {
   const data = await request({
@@ -9,7 +9,6 @@ export async function login(phone, password) {
     data: { phone, password }
   })
   setSession(data.token, data.user)
-  void bindPushAccount().catch(() => {})
   return data.user
 }
 
@@ -20,7 +19,6 @@ export async function loginWithWechatPhone(code) {
     data: { code }
   })
   setSession(data.token, data.user)
-  void bindPushAccount().catch(() => {})
   return data.user
 }
 
@@ -31,7 +29,6 @@ export async function register({ displayName, phone, password, email }) {
     data: { displayName, phone, password, email }
   })
   setSession(data.token, data.user)
-  void bindPushAccount().catch(() => {})
   return data.user
 }
 

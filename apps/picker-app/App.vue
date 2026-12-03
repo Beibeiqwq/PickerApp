@@ -6,8 +6,7 @@ import { startWebNotifications, stopWebNotifications } from './services/webNotif
 
 // #ifdef APP-PLUS
 import { applyScreenOrientationPolicy } from './utils/device'
-import { bindPushAccount, initAppPushListener } from './services/pushApi'
-import { getToken } from './stores/session'
+import { initAppPushListener } from './services/pushApi'
 // #endif
 
 export default {
@@ -20,9 +19,6 @@ export default {
   },
   onShow() {
     refreshViewport()
-    // #ifdef APP-PLUS
-    if (getToken()) void bindPushAccount().catch(() => {})
-    // #endif
     // #ifdef H5
     startWebNotifications()
     // #endif

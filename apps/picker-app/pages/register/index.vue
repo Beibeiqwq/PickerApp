@@ -14,7 +14,7 @@
       </view>
       <view v-else class="ux-card">
         <text class="register-title">创建智捡管家账号</text>
-        <text class="ux-section-desc">手机号将作为登录账号，用于接收小车告警和扣费提醒。</text>
+        <text class="ux-section-desc">手机号用作登录账号，邮箱选填。</text>
 
         <view class="ux-field">
           <text class="ux-label">昵称</text>
@@ -33,8 +33,16 @@
           <input v-model="form.email" class="ux-input" placeholder="选填" />
         </view>
 
+        <LegalLinks />
+        <checkbox-group class="agreement" @change="agreed = $event.detail.value.includes('agree')">
+          <label class="agreement-label">
+            <checkbox value="agree" :checked="agreed" color="#0f8f99" />
+            <text>我已阅读《隐私政策》并同意《用户服务协议》</text>
+          </label>
+        </checkbox-group>
         <button class="ux-action-button" :loading="loading" @click="handleRegister">注册并登录</button>
       </view>
+      <view v-if="registrationEnabled !== true" class="ux-card"><LegalLinks /></view>
     </view>
   </UxShell>
 </template>
@@ -43,12 +51,14 @@
 import { UX_IMAGES } from '../../data/uxbox'
 import { reactive, ref } from 'vue'
 import UxShell from '../../components/uxbox/UxShell.vue'
+import LegalLinks from '../../components/uxbox/LegalLinks.vue'
 import { register } from '../../services/authApi'
 import { useRegistrationStatus } from '../../stores/features'
 import { takePushTarget } from '../../utils/navigation'
 
 const { registrationEnabled, registrationFailed, loadRegistrationStatus } = useRegistrationStatus()
 const loading = ref(false)
+const agreed = ref(false)
 const form = reactive({
   displayName: '',
   phone: '',
@@ -59,6 +69,10 @@ const phonePattern = /^\d{11}$/
 
 async function handleRegister() {
   if (loading.value || !registrationEnabled.value) return
+  if (!agreed.value) {
+    uni.showToast({ title: '请先阅读隐私政策并同意用户服务协议', icon: 'none' })
+    return
+  }
   if (!form.displayName || !form.phone || !form.password) {
     uni.showToast({ title: '昵称、手机号和密码必填', icon: 'none' })
     return
@@ -89,5 +103,19 @@ async function handleRegister() {
   font-size: 38rpx;
   font-weight: 900;
   color: #172033;
+}
+.agreement {
+  margin: 18rpx 0 24rpx;
+}
+.agreement-label {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  color: #39475b;
+  font-size: 25rpx;
+  line-height: 1.5;
+}
+.agreement-label checkbox {
+  flex-shrink: 0;
 }
 </style>

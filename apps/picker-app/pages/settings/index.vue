@@ -33,6 +33,7 @@
               <text>订阅</text>
             </button>
           </view>
+          <text class="setting-desc permission-note">订阅后将绑定微信 OpenID，用于通过微信发送相应提醒。</text>
           <!-- #endif -->
           <!-- #ifdef APP-PLUS -->
           <view class="setting-row">
@@ -40,10 +41,11 @@
               <text class="setting-title">App 系统通知</text>
               <text class="setting-desc">{{ appPushSummary }}</text>
             </view>
-            <button class="subscribe-button" :loading="appPushBusy" :disabled="appPushBusy" @click="enableAppPush">
-              {{ appPushStatus?.permission?.granted === false ? '去设置' : '重新绑定' }}
+            <button class="subscribe-button" :loading="appPushBusy" :disabled="appPushBusy" @click="changeAppPush">
+              {{ appPushStatus?.bound ? '解除绑定' : '开启推送' }}
             </button>
           </view>
+          <text class="setting-desc permission-note">启用后会使用 UniPush / 个推设备标识和设备信息发送系统通知。</text>
           <!-- #endif -->
           <!-- #ifdef H5 -->
           <view class="setting-row">
@@ -87,6 +89,9 @@
         <UxIcon name="check" :size="30" />
         <text>保存设置</text>
       </button>
+      <view class="ux-card legal-settings">
+        <LegalLinks />
+      </view>
     </view>
   </UxShell>
 </template>
@@ -95,10 +100,14 @@
 import { computed, reactive, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import UxShell from '../../components/uxbox/UxShell.vue'
+import LegalLinks from '../../components/uxbox/LegalLinks.vue'
 import UxIcon from '../../components/uxbox/UxIcon.vue'
 import { fetchSettings, updateSettings } from '../../services/businessApi'
 // #ifndef H5
 import { fetchPushStatus, requestPushPermission } from '../../services/pushApi'
+// #endif
+// #ifdef APP-PLUS
+import { unbindPushAccount } from '../../services/pushApi'
 // #endif
 
 const saving = ref(false)
@@ -114,9 +123,9 @@ const appPushBusy = ref(false)
 const appPushSummary = computed(() => {
   const state = appPushStatus.value
   if (!state) return '正在检查通知状态'
-  if (!state.permission.granted) return '系统通知未开启'
+  if (state.bound) return state.permission.granted ? '当前设备已绑定' : '当前设备已绑定，系统通知已关闭'
   if (!state.configured) return '服务端未配置原生推送'
-  return state.bound ? '当前设备已绑定' : '当前设备待绑定'
+  return '当前设备未开启推送'
 })
 // #endif
 const settings = reactive({
@@ -206,13 +215,18 @@ async function loadAppPushStatus() {
   appPushStatus.value = await fetchPushStatus()
 }
 
-async function enableAppPush() {
+async function changeAppPush() {
   appPushBusy.value = true
   try {
-    const result = await requestPushPermission()
-    if (!result?.openedSettings) await loadAppPushStatus()
+    if (appPushStatus.value?.bound) {
+      await unbindPushAccount()
+    } else {
+      const result = await requestPushPermission()
+      if (result?.openedSettings) return
+    }
+    await loadAppPushStatus()
   } catch (error) {
-    uni.showToast({ title: error.message || '绑定失败', icon: 'none' })
+    uni.showToast({ title: error.message || '更新推送设置失败', icon: 'none' })
   } finally {
     appPushBusy.value = false
   }
@@ -245,6 +259,13 @@ async function saveSettings() {
 </script>
 
 <style scoped>
+.permission-note {
+  margin-bottom: 16rpx;
+}
+.legal-settings {
+  margin-top: 22rpx;
+}
+
 .setting-row,
 .picker-row {
   min-height: 88rpx;

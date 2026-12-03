@@ -45,6 +45,8 @@ export const UX_ROUTES = {
   login_page: '/pages/login/login',
   register_page: '/pages/register/index',
   forgot_password_page: '/pages/forgot-password/index',
+  service_agreement: '/pages/legal/terms',
+  privacy_policy: '/pages/legal/privacy',
   home_dashboard: '/pages/home/index',
   user_profile: '/pages/profile/index',
   edit_profile: '/pages/profile/edit',

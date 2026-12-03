@@ -27,6 +27,7 @@
               <UxIcon name="image" :size="28" />
               <text>鸡房图片</text>
             </view>
+            <text class="ux-section-desc">选图后会上传。知道图片链接的人可以访问，请勿上传含个人隐私的照片。</text>
             <view class="image-upload-card" @click="chooseImage">
               <image v-if="previewImageUrl" class="image-preview" :src="previewImageUrl" mode="aspectFill" />
               <view v-else class="image-empty">
