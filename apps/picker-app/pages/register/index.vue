@@ -33,13 +33,17 @@
           <input v-model="form.email" class="ux-input" placeholder="选填" />
         </view>
 
-        <LegalLinks />
-        <checkbox-group class="agreement" @change="agreed = $event.detail.value.includes('agree')">
-          <label class="agreement-label">
-            <checkbox value="agree" :checked="agreed" color="#0f8f99" />
-            <text>我已阅读《隐私政策》并同意《用户服务协议》</text>
-          </label>
-        </checkbox-group>
+        <view class="agreement">
+          <checkbox-group @change="agreed = $event.detail.value.includes('agree')">
+            <checkbox id="register-agreement" value="agree" :checked="agreed" color="#0f8f99" aria-label="我已阅读并同意用户服务协议和隐私政策" />
+          </checkbox-group>
+          <view class="agreement-copy">
+            <label for="register-agreement">我已阅读并同意</label>
+            <navigator class="agreement-link" :url="getUxRoute('service_agreement')">《用户服务协议》</navigator>
+            <text>和</text>
+            <navigator class="agreement-link" :url="getUxRoute('privacy_policy')">《隐私政策》</navigator>
+          </view>
+        </view>
         <button class="ux-action-button" :loading="loading" @click="handleRegister">注册并登录</button>
       </view>
       <view v-if="registrationEnabled !== true" class="ux-card"><LegalLinks /></view>
@@ -48,7 +52,7 @@
 </template>
 
 <script setup>
-import { UX_IMAGES } from '../../data/uxbox'
+import { getUxRoute, UX_IMAGES } from '../../data/uxbox'
 import { reactive, ref } from 'vue'
 import UxShell from '../../components/uxbox/UxShell.vue'
 import LegalLinks from '../../components/uxbox/LegalLinks.vue'
@@ -105,17 +109,23 @@ async function handleRegister() {
   color: #172033;
 }
 .agreement {
-  margin: 18rpx 0 24rpx;
-}
-.agreement-label {
   display: flex;
   align-items: center;
   gap: 12rpx;
+  margin: 18rpx 0 24rpx;
+}
+.agreement checkbox-group {
+  flex-shrink: 0;
+}
+.agreement-copy {
   color: #39475b;
   font-size: 25rpx;
   line-height: 1.5;
 }
-.agreement-label checkbox {
-  flex-shrink: 0;
+.agreement-link {
+  display: inline-block;
+  color: #096a74;
+  font-weight: 700;
+  text-decoration: underline;
 }
 </style>
