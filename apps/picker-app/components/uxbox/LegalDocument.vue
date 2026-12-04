@@ -2,7 +2,7 @@
   <UxShell :title="title" show-back>
     <view class="ux-content ux-content-reading">
       <view class="ux-card legal-document">
-        <text class="legal-date">更新及生效日期 {{ LEGAL_UPDATED_ON }}</text>
+        <text class="legal-date">更新及生效日期 {{ updatedOn }}</text>
         <view
           v-for="section in sections"
           :key="section.title"
@@ -35,6 +35,7 @@ import { LEGAL_UPDATED_ON } from '../../data/legal'
 
 defineProps({
   title: { type: String, required: true },
+  updatedOn: { type: String, default: LEGAL_UPDATED_ON },
   sections: { type: Array, required: true }
 })
 

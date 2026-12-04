@@ -1,0 +1,19 @@
+{
+  "version": "1",
+  "prompt": "template",
+  "title": "用户服务协议与隐私政策",
+  "message": "欢迎使用智捡管家。我们处理账号资料和车辆使用信息，用于登录和车辆管理。DCloud App 引擎处理设备和运行信息，用于故障排查及性能分析。系统通知为可选功能，您可在应用设置中开启或关闭。<br/>请阅读<a href=\"https://applet.alzg.cn/static/legal/terms.html\">《用户服务协议》</a>和<a href=\"https://applet.alzg.cn/static/legal/privacy.html\">《隐私政策》</a>，了解个人信息的处理方式和您的权利。",
+  "buttonAccept": "同意并继续",
+  "buttonRefuse": "不同意",
+  "hrefLoader": "system",
+  "second": {
+    "title": "确认退出应用",
+    "message": "如果您不同意<a href=\"https://applet.alzg.cn/static/legal/terms.html\">《用户服务协议》</a>或<a href=\"https://applet.alzg.cn/static/legal/privacy.html\">《隐私政策》</a>，可选择退出应用。",
+    "buttonAccept": "同意并继续",
+    "buttonRefuse": "退出应用"
+  },
+  "disagreeMode": {
+    "support": false,
+    "showAlways": true
+  }
+}

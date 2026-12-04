@@ -1,6 +1,7 @@
 export const LEGAL_OPERATOR = '福建傲珑科技有限公司'
 export const LEGAL_EMAIL = '170186969@qq.com'
 export const LEGAL_UPDATED_ON = '2026年12月3日'
+export const PRIVACY_UPDATED_ON = '2026年12月4日'
 
 export const terms = [
   {
@@ -60,13 +61,14 @@ export const privacy = [
     ]
   },
   {
-    title: '可选授权及第三方服务',
+    title: '权限及第三方服务',
     paragraphs: [
       '可以使用账号密码登录，也可以自主选择快捷登录、上传图片或系统通知。关闭某项可选权限会影响对应功能。您可在设备或微信设置中管理相机、相册和通知权限。站内通知显示可以在「应用设置」管理。'
     ],
     entries: [
+      { title: 'DCloud App 引擎（Android）', text: 'Android 版基于数字天堂（北京）网络技术有限公司提供的 DCloud uni-app（5+ App）引擎开发。取得隐私同意后，引擎在运行及排查故障时处理设备品牌及型号、CPU 和屏幕参数、系统版本、网络类型及 IP 地址、浏览器标识、语言及时区、模拟器或 root 状态、随机生成的匿名设备标识、应用名称及包名、版本、AppID、所集成的 SDK 信息、启动耗时、内存占用及错误堆栈，用于分析性能和排查故障。该引擎的匿名标识不同于 IMEI、OAID 或 Android ID。横竖屏适配所需的加速度和重力传感器数据在设备本地处理。', url: 'https://dcloud.io/license/appprivacy.html' },
       { title: '微信手机号登录与订阅消息', text: '提供方为深圳市腾讯计算机系统有限公司。您主动发起手机号快速验证时，我们将微信授权凭证交由微信接口换取手机号，用于匹配已有账号。您同意订阅时，我们使用微信登录凭证取得小程序 OpenID，保存绑定和订阅结果。发送订阅消息时，微信接收 OpenID 和对应的通知内容。可在微信设置中关闭订阅。', url: 'https://oper.my-qcloud.com/cgi-bin/readtemplate?lang=zh_CN&s=privacy&t=weixin_agreement' },
-      { title: '原生 App 系统推送', text: '主动开启时，应用通过 DCloud（数字天堂（北京）网络技术有限公司）的 UniPush 和每日互动股份有限公司（个推）提供系统通知。应用会向服务器提交推送设备标识 CID、设备平台、品牌、型号和系统版本。推送服务接收推送标识及通知标题、正文和打开对应消息所需的信息，SDK 为送达通知还可能处理设备标识和联网信息，具体类型随设备和 SDK 版本而异。您可在应用设置中解除设备绑定，或通过应用消息通知设置和手机系统设置关闭相关通知。', url: 'https://docs.getui.com/privacy/' }
+      { title: '原生 App 系统推送', text: '智捡管家通过数字天堂（北京）网络技术有限公司的 UniPush 和每日互动股份有限公司的个推消息推送 SDK 发送车辆告警等系统通知。启用设备绑定时，应用向智捡管家服务器提交推送标识 CID、设备平台、品牌、型号及系统版本；推送服务接收推送标识和通知标题、正文及用于打开消息的信息。个推 Android 基础推送按设备和系统支持情况读取设备厂商、品牌、型号、系统版本及设备标识（如 OAID、Android ID），以及 Wi-Fi 连接和运营商等网络信息，用于生成推送标识、识别设备和送达通知。Android 版在应用设置中开启通知、首次获取推送标识时初始化 SDK，之后 SDK 可随应用启动；iOS 版可在启动时初始化推送并申请通知权限。您可在应用设置中解除设备绑定以停止向该设备发送本应用的系统通知，也可关闭手机系统的通知权限；这些操作不影响账号登录和车辆管理。', url: 'https://docs.getui.com/privacy/' }
     ]
   },
   {

@@ -4,7 +4,7 @@ import { getRuntimePlatformInfo } from '../config/platform'
 import { getToken } from '../stores/session'
 import { showPushNotice } from '../stores/pushNotice'
 import { isPushForCurrentUser, navigateByPushPayload, parsePushPayload } from '../utils/navigation'
-import { checkSystemNotificationPermission, openSystemNotificationSettings } from '../utils/device'
+import { checkSystemNotificationPermission, openSystemNotificationSettings, requestAndroidNotificationPermission } from '../utils/device'
 // #endif
 import { request } from './request'
 
@@ -112,6 +112,7 @@ async function bindAppPushAccount() {
   if (!token) return { bound: false, platform: PLATFORM }
   if (binding?.token === token) return binding.promise
   const promise = (async () => {
+    initAppPushListener()
     const clientId = await getPushClientId()
     if (getToken() !== token) return { bound: false, platform: PLATFORM }
     const device = getRuntimePlatformInfo()
@@ -142,12 +143,8 @@ export async function unbindPushAccount() {
     await binding.promise.catch(() => {})
   }
 
-  let clientId = uni.getStorageSync(PUSH_CLIENT_KEY)
-  if (!clientId) {
-    const data = await appPushRequest('/api/push/status', undefined, token)
-    if (!data.devices?.some((device) => device.enabled)) return
-    clientId = await getPushClientId()
-  }
+  const clientId = uni.getStorageSync(PUSH_CLIENT_KEY)
+  if (!clientId) return
   const result = await appPushRequest('/api/push/unregister-device', { clientId }, token)
   if (getToken() === token) uni.removeStorageSync(PUSH_CLIENT_KEY)
   return result
@@ -180,7 +177,13 @@ export async function requestPushPermission(templates) {
   return requestWechatSubscriptions(templates)
   // #endif
   // #ifdef APP-PLUS
-  if (!checkSystemNotificationPermission().granted) {
+  const permission = checkSystemNotificationPermission()
+  if (!permission.granted) {
+    if (permission.canRequest) {
+      const result = await requestAndroidNotificationPermission()
+      if (result === 'granted') return bindAppPushAccount()
+      if (result === 'denied') throw new Error('未开启通知权限，可继续使用应用')
+    }
     if (!(await openSystemNotificationSettings())) throw new Error('请在系统设置中开启通知')
     return { openedSettings: true }
   }
@@ -190,7 +193,12 @@ export async function requestPushPermission(templates) {
 }
 
 // #ifdef APP-PLUS
-export function initAppPushListener() {
+export function restoreAppPushListener() {
+  if (typeof plus !== 'undefined' && plus.os.name === 'Android' && !uni.getStorageSync(PUSH_CLIENT_KEY)) return
+  initAppPushListener()
+}
+
+function initAppPushListener() {
   if (pushListening || typeof uni.onPushMessage !== 'function') return
   pushListening = true
   uni.onPushMessage(({ type, data }) => {

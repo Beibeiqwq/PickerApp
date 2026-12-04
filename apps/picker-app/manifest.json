@@ -32,6 +32,10 @@
     },
     "distribute": {
       "android": {
+        "targetSdkVersion": 33,
+        "pushRegisterMode": "manual",
+        "permissionExternalStorage": { "request": "none" },
+        "permissionPhoneState": { "request": "none" },
         "permissions": [
           "<uses-permission android:name=\"android.permission.ACCESS_NETWORK_STATE\"/>",
           "<uses-permission android:name=\"android.permission.ACCESS_WIFI_STATE\"/>",

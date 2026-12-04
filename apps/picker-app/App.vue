@@ -6,7 +6,7 @@ import { startWebNotifications, stopWebNotifications } from './services/webNotif
 
 // #ifdef APP-PLUS
 import { applyScreenOrientationPolicy } from './utils/device'
-import { initAppPushListener } from './services/pushApi'
+import { restoreAppPushListener } from './services/pushApi'
 // #endif
 
 export default {
@@ -14,7 +14,7 @@ export default {
     initViewportListener()
     // #ifdef APP-PLUS
     applyScreenOrientationPolicy()
-    initAppPushListener()
+    restoreAppPushListener()
     // #endif
   },
   onShow() {

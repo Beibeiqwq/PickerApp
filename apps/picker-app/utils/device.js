@@ -37,9 +37,10 @@ export function checkSystemNotificationPermission() {
       const main = plus.android.runtimeMainActivity()
       const manager = main.getSystemService('notification')
       const Build = plus.android.importClass('android.os.Build')
-      if (Number(Build.VERSION.SDK_INT) >= 24) {
+      const sdkVersion = Number(Build.VERSION.SDK_INT)
+      if (sdkVersion >= 24) {
         const granted = Boolean(plus.android.invoke(manager, 'areNotificationsEnabled'))
-        return { supported: true, granted, platform: 'android' }
+        return { supported: true, granted, canRequest: sdkVersion >= 33, platform: 'android' }
       }
     }
     if (info.isIOS && typeof uni.getAppAuthorizeSetting === 'function') {
@@ -53,6 +54,18 @@ export function checkSystemNotificationPermission() {
 
   return { supported: false, granted: true }
 }
+
+// #ifdef APP-PLUS
+export function requestAndroidNotificationPermission() {
+  const permission = 'android.permission.POST_NOTIFICATIONS'
+  return new Promise((resolve, reject) => {
+    plus.android.requestPermissions([permission], ({ granted, deniedAlways }) => {
+      if (granted?.includes(permission)) return resolve('granted')
+      resolve(deniedAlways?.includes(permission) ? 'settings' : 'denied')
+    }, () => reject(new Error('申请通知权限失败，请在系统设置中开启通知')))
+  })
+}
+// #endif
 
 export async function openSystemNotificationSettings() {
   // #ifdef APP-PLUS
