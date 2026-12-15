@@ -79,23 +79,49 @@ export function formatStatusMessage(value) {
   return STATUS_MESSAGE_TEXT[text.toLowerCase()] || text
 }
 
-export function formatFaultDescription(value) {
-  return String(value || '').split(/([；;])/).map((part) => {
-    const match = part.match(/^(\s*)([a-z_][a-z0-9_]*)\s*[:：]\s*(.+)$/i)
-    if (!match) return part
+const FAULT_STATUS_TEXT = {
+  '故障码非零': '部件报错',
+  '等待串口接收数据': '等待串口数据'
+}
 
-    const [, spacing, code, rawMessage] = match
-    const key = code.toLowerCase()
-    const name = formatStatusName(key)
-    if (name === key) return part
+function readFaultPart(part) {
+  const match = part.match(/^([a-z_]\w*)\s*[:：]\s*(.+)$/i)
+  if (!match) return null
 
-    const message = rawMessage.trim()
-    const labels = [code, name]
-    if (key === 'claw_tray_range') labels.push('爪托测距')
-    const repeatedName = labels.find((label) => message.startsWith(`${label} `))
-    const detail = repeatedName ? message.slice(repeatedName.length).trim() : message
-    return `${spacing}${name}：${formatStatusMessage(detail)}`
-  }).join('')
+  const [, code, message] = match
+  const key = code.toLowerCase()
+  const name = formatStatusName(key)
+  if (name === key) return null
+
+  const labels = [code, name]
+  if (key === 'claw_tray_range') labels.push('爪托测距')
+  const repeatedName = labels.find((label) => message.startsWith(`${label} `))
+  const detail = repeatedName ? message.slice(repeatedName.length).trim() : message
+  return { name, status: FAULT_STATUS_TEXT[detail] || formatStatusMessage(detail) }
+}
+
+export function groupFaultDescription(value) {
+  const text = String(value || '').trim()
+  const byStatus = new Map()
+  const notes = []
+  for (const part of text.split(/[；;]/).map((item) => item.trim()).filter(Boolean)) {
+    const entry = readFaultPart(part)
+    if (!entry) {
+      notes.push(part)
+      continue
+    }
+    if (!byStatus.has(entry.status)) byStatus.set(entry.status, new Set())
+    byStatus.get(entry.status).add(entry.name)
+  }
+  const groups = Array.from(byStatus, ([status, names]) => ({ status, names: [...names] }))
+  return { groups, note: groups.length ? notes.join('；') : text }
+}
+
+export function formatFaultPreview(value) {
+  const { groups, note } = groupFaultDescription(value)
+  const names = [...new Set(groups.flatMap((group) => group.names))]
+  if (names.length <= 2) return names.join('、') || note
+  return `${names.slice(0, 2).join('、')}等 ${names.length} 个部件`
 }
 
 export function formatPercent(value) {

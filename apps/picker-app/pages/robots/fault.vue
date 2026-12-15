@@ -1,7 +1,7 @@
 <template>
   <UxShell title="小车故障详情" active-tab="message" show-back>
     <view class="ux-content fault-content">
-      <view v-if="loading" class="empty-state">正在加载后端数据...</view>
+      <view v-if="loading" class="empty-state">正在加载故障记录…</view>
       <view v-else-if="faults.length === 0" class="empty-state">暂无故障记录</view>
 
       <view class="ux-grid-two">
@@ -22,7 +22,7 @@
               <text class="summary-label">发生时间</text>
               <text class="summary-value">{{ formatTime(item.createdAt) }}</text>
             </view>
-            <view class="summary-row">
+            <view v-if="item.resolvedAt" class="summary-row">
               <text class="summary-label">解决时间</text>
               <text class="summary-value">{{ formatTime(item.resolvedAt) }}</text>
             </view>
@@ -31,28 +31,25 @@
           <view class="detail-section">
             <view class="section-title-row">
               <UxIcon name="alert" :size="28" />
-              <text class="section-title">故障描述</text>
+              <text class="section-title">故障明细</text>
             </view>
-            <text class="section-content">{{ formatFaultDescription(item.description) || '暂无故障描述' }}</text>
+            <view v-for="group in faultDetails[item.id].groups" :key="group.status" class="fault-group">
+              <text class="fault-group-status">{{ group.status }}</text>
+              <view class="fault-group-parts">
+                <text v-for="name in group.names" :key="name" class="fault-group-part">{{ name }}</text>
+              </view>
+            </view>
+            <text v-if="faultDetails[item.id].note || !faultDetails[item.id].groups.length" class="section-content">
+              {{ faultDetails[item.id].note || '暂无故障描述' }}
+            </text>
           </view>
 
-          <view class="detail-section">
-            <view class="section-title-row cause">
-              <UxIcon name="info" :size="28" />
-              <text class="section-title">可能原因</text>
-            </view>
-            <text class="section-content">{{ causeText(item) }}</text>
-          </view>
-
-          <view class="detail-section">
+          <view v-if="item.status !== 'resolved'" class="detail-section">
             <view class="section-title-row solution">
-              <UxIcon name="check" :size="28" />
-              <text class="section-title">建议处理方案</text>
+              <UxIcon name="info" :size="28" />
+              <text class="section-title">处理建议</text>
             </view>
-            <text class="solution-line">1. 停止小车运行并确认现场环境安全。</text>
-            <text class="solution-line">2. 检查异常部件周围是否存在异物、松动或过热。</text>
-            <text class="solution-line">3. 排除异常后重启小车，确认实时状态恢复正常。</text>
-            <text class="solution-line">4. 故障持续时联系客服，由管理员继续处理。</text>
+            <text class="section-content">先停止小车运行并确认现场安全。故障持续时，联系管理员处理。</text>
           </view>
 
           <view class="fault-actions">
@@ -101,11 +98,14 @@ import { getUxRoute } from '../../data/uxbox'
 import { getCurrentUser } from '../../stores/session'
 import { updateAdminFaultStatus } from '../../services/adminApi'
 import { fetchFault, fetchFaults, requestFaultSupport } from '../../services/businessApi'
-import { formatFaultDescription } from '../../utils/status'
+import { groupFaultDescription } from '../../utils/status'
 
 const id = ref('')
 const vehicleId = ref('')
 const faults = ref([])
+const faultDetails = computed(() => Object.fromEntries(
+  faults.value.map(({ id, description }) => [id, groupFaultDescription(description)])
+))
 const loading = ref(false)
 const supportingFaultId = ref('')
 const updatingFaultId = ref('')
@@ -183,11 +183,6 @@ function confirmResolve(item) {
 
 function goMessages() {
   uni.reLaunch({ url: getUxRoute('picker_robot_message_center') })
-}
-
-function causeText(item) {
-  const target = formatFaultDescription(item.description) || item.title || '异常部件'
-  return `可能与${target}相关，请检查对应部件是否存在异物、连接松动、负载过高或温度异常。`
 }
 
 function levelText(level) {
@@ -272,8 +267,7 @@ function formatTime(value) {
 
 .fault-title,
 .fault-vehicle,
-.section-content,
-.solution-line {
+.section-content {
   display: block;
   overflow-wrap: anywhere;
 }
@@ -348,10 +342,6 @@ function formatTime(value) {
   color: #b91c1c;
 }
 
-.section-title-row.cause {
-  color: #a16207;
-}
-
 .section-title-row.solution {
   color: #0f8f99;
 }
@@ -362,16 +352,40 @@ function formatTime(value) {
   font-weight: 900;
 }
 
-.section-content,
-.solution-line {
+.section-content {
   margin-top: 14rpx;
   color: #475569;
   font-size: 24rpx;
   line-height: 1.55;
 }
 
-.solution-line + .solution-line {
-  margin-top: 8rpx;
+.fault-group {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  align-items: baseline;
+  gap: 16rpx;
+  margin-top: 12rpx;
+  padding-top: 12rpx;
+  border-top: 1rpx solid #e2e8f0;
+  font-size: 24rpx;
+  line-height: 1.5;
+}
+
+.fault-group-status {
+  color: #172033;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.fault-group-parts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2rpx 14rpx;
+  color: #475569;
+}
+
+.fault-group-part {
+  white-space: nowrap;
 }
 
 .fault-actions {

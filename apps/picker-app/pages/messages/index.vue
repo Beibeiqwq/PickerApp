@@ -77,7 +77,7 @@
                   <text>{{ item.title }}</text>
                   <text v-if="!item.read" class="message-unread">未读</text>
                 </view>
-                <text v-if="item.content" class="message-content">{{ item.type === 'vehicle_alert' ? formatFaultDescription(item.content) : item.content }}</text>
+                <text v-if="item.content" class="message-content">{{ item.type === 'vehicle_alert' ? formatFaultPreview(item.content) : item.content }}</text>
               </view>
             </view>
             <view :role="wideWeb ? 'cell' : undefined">
@@ -123,7 +123,7 @@ import { getUxRoute } from '../../data/uxbox'
 import { getCurrentUser } from '../../stores/session'
 import { useViewport } from '../../stores/viewport'
 import { formatTime } from '../../utils/format'
-import { formatFaultDescription } from '../../utils/status'
+import { formatFaultPreview } from '../../utils/status'
 
 const PAGE_SIZE = 20
 const categories = [
