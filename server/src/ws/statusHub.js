@@ -86,6 +86,8 @@ export async function publishVehicleStatus(vehicleId, status) {
   const clients = subscriptions.get(vehicleId)
   if (!clients) return
 
+  const billingByScope = new Map()
+  const depositByCustomer = new Map()
   await Promise.all([...clients].map(async (ws) => {
     if (ws.revoked) {
       removeSubscription(vehicleId, ws)
@@ -93,7 +95,21 @@ export async function publishVehicleStatus(vehicleId, status) {
     }
     if (ws.readyState === ws.OPEN) {
       try {
-        const payload = await buildStatusPayloadForClient(vehicleId, status, ws)
+        const billingScope = billingScopeForSocket(ws)
+        const billingKey = JSON.stringify(billingScope)
+        if (!billingByScope.has(billingKey)) {
+          billingByScope.set(billingKey, loadBillingState(vehicleId, billingScope))
+        }
+        if (!depositByCustomer.has(ws.customerId)) {
+          depositByCustomer.set(ws.customerId, getVehicleDepositState(vehicleId, { customerId: ws.customerId }))
+        }
+        const [billingState, depositState] = await Promise.all([
+          billingByScope.get(billingKey),
+          depositByCustomer.get(ws.customerId)
+        ])
+        if (ws.revoked || ws.readyState !== ws.OPEN) return
+
+        const payload = buildStatusPayloadForClient(vehicleId, status, ws, billingState, depositState)
         ws.send(JSON.stringify(payload))
       } catch (error) {
         console.error('Failed to publish vehicle status', error)
@@ -199,9 +215,7 @@ async function getUserFromToken(token) {
   return rows[0] || null
 }
 
-async function buildStatusPayloadForClient(vehicleId, status, ws) {
-  const billingState = await loadBillingStateForClient(vehicleId, ws)
-  const depositState = await getVehicleDepositState(vehicleId, { customerId: ws.customerId })
+function buildStatusPayloadForClient(vehicleId, status, ws, billingState, depositState) {
   if (ws.role !== 'admin' && depositState.depositBlocked) {
     return buildBillingStatusPayload(createDepositBlockedStatus(ws.vehicleRef, depositState), billingState)
   }
@@ -222,8 +236,7 @@ export function statusForClient(status, vehicleRef, role, vehicleId) {
   return json.includes(encodedId) ? JSON.parse(json.replaceAll(encodedId, () => encodedRef)) : snapshot
 }
 
-async function loadBillingStateForClient(vehicleId, ws) {
-  const scope = billingScopeForSocket(ws)
+async function loadBillingState(vehicleId, scope) {
   let billingState = await isVehicleBillingBlocked(vehicleId, scope)
   if (billingState.billingBlocked) {
     billingState = {

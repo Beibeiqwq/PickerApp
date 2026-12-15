@@ -336,12 +336,20 @@ router.put('/faults/:faultId/status', asyncHandler(async (req, res) => {
   }
 
   const updated = await withTransaction(async (connection) => {
+    const [vehicles] = await connection.execute(
+      `SELECT id, name AS vehicle_name, sn AS vehicle_sn
+       FROM vehicles
+       WHERE id = (SELECT vehicle_id FROM vehicle_faults WHERE id = ? AND customer_id = ?)
+       FOR UPDATE`,
+      [req.params.faultId, req.user.customer_id]
+    )
+    const vehicle = vehicles[0]
+    if (!vehicle) throw httpError(404, '故障记录不存在')
+
     const [rows] = await connection.execute(
-      `SELECT f.id, f.customer_id, f.vehicle_id, f.title, f.status,
-              v.name AS vehicle_name, v.sn AS vehicle_sn
-       FROM vehicle_faults f
-       JOIN vehicles v ON v.id = f.vehicle_id
-       WHERE f.id = ? AND f.customer_id = ?
+      `SELECT id, customer_id, vehicle_id, title, status
+       FROM vehicle_faults
+       WHERE id = ? AND customer_id = ?
        LIMIT 1 FOR UPDATE`,
       [req.params.faultId, req.user.customer_id]
     )
@@ -361,7 +369,7 @@ router.put('/faults/:faultId/status', asyncHandler(async (req, res) => {
       )
     }
     await createFaultStatusMessages(
-      fault,
+      { ...fault, vehicle_name: vehicle.vehicle_name, vehicle_sn: vehicle.vehicle_sn },
       status,
       createConnectionExecutor(connection)
     )
@@ -369,7 +377,7 @@ router.put('/faults/:faultId/status', asyncHandler(async (req, res) => {
       `SELECT status, resolved_at, updated_at
        FROM vehicle_faults
        WHERE id = ? AND customer_id = ?
-       LIMIT 1`,
+       LIMIT 1 FOR UPDATE`,
       [req.params.faultId, req.user.customer_id]
     )
     return updatedRows[0]

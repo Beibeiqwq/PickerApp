@@ -110,78 +110,65 @@ export function resolveTaskTransition(previousState, currentState) {
   return { state, eventTypes: [] }
 }
 
-export async function processVehicleAutomaticEvents(vehicleId, status, reportedAt = new Date()) {
+export async function processVehicleAutomaticEvents(vehicle, status, reportedAt, execute) {
+  const vehicleId = vehicle.id
   const batteryPercent = normalizeBatteryPercent(status?.battery?.percent)
   const currentTaskState = normalizeTaskState(status)
-  return withTransaction(async (connection) => {
-    const execute = createConnectionExecutor(connection)
-    const [vehicles] = await connection.execute(
-      `SELECT customer_id, name, sn
-       FROM vehicles
-       WHERE id = ? AND status != 'disabled'
-       LIMIT 1`,
-      [vehicleId]
-    )
-    const vehicle = vehicles[0]
-    if (!vehicle) return { baseline: false, eventTypes: [] }
-
-    const [insertResult] = await connection.execute(
-      `INSERT IGNORE INTO vehicle_notification_states
+  const [previous] = await execute(
+    `SELECT online_state, battery_state, battery_percent, task_state
+     FROM vehicle_notification_states
+     WHERE vehicle_id = ?`,
+    [vehicleId]
+  )
+  if (!previous) {
+    await execute(
+      `INSERT INTO vehicle_notification_states
          (vehicle_id, online_state, battery_state, battery_percent, task_state)
        VALUES (?, 'online', ?, ?, ?)`,
       [vehicleId, initialBatteryState(batteryPercent), batteryPercent, currentTaskState]
     )
-    if (insertResult.affectedRows > 0) {
-      return { baseline: true, eventTypes: [] }
-    }
+    return
+  }
 
-    const [stateRows] = await connection.execute(
-      `SELECT online_state, battery_state, battery_percent, task_state
-       FROM vehicle_notification_states
-       WHERE vehicle_id = ?
-       LIMIT 1 FOR UPDATE`,
-      [vehicleId]
-    )
-    const previous = stateRows[0]
-    if (!previous) return { baseline: false, eventTypes: [] }
+  const eventTypes = []
+  const eventKey = buildTimedEventKey(vehicleId, reportedAt)
+  if (previous.online_state === 'offline') {
+    eventTypes.push(AUTOMATIC_EVENT_TYPES.vehicleOnline)
+  }
 
-    const eventTypes = []
-    const eventKey = buildTimedEventKey(vehicleId, reportedAt)
-    if (previous.online_state === 'offline') {
-      eventTypes.push(AUTOMATIC_EVENT_TYPES.vehicleOnline)
-    }
+  const previousBatteryPercent = normalizeBatteryPercent(previous.battery_percent)
+  const batteryTransition = resolveBatteryTransition(previous.battery_state, previousBatteryPercent, batteryPercent)
+  const storedBatteryPercent = batteryPercent ?? previousBatteryPercent
+  eventTypes.push(...batteryTransition.eventTypes)
 
-    const batteryTransition = resolveBatteryTransition(
-      previous.battery_state,
-      previous.battery_percent,
-      batteryPercent
-    )
-    const storedBatteryPercent = batteryPercent ?? normalizeBatteryPercent(previous.battery_percent)
-    eventTypes.push(...batteryTransition.eventTypes)
+  const taskTransition = resolveTaskTransition(previous.task_state, currentTaskState)
+  eventTypes.push(...taskTransition.eventTypes)
 
-    const taskTransition = resolveTaskTransition(previous.task_state, currentTaskState)
-    eventTypes.push(...taskTransition.eventTypes)
+  for (const eventType of eventTypes) {
+    await createAutomaticVehicleMessages({
+      customerId: vehicle.customer_id,
+      vehicleId,
+      eventType,
+      eventKey,
+      ...(isTaskEvent(eventType)
+        ? taskEventContent(eventType, status)
+        : vehicleEventContent(eventType, vehicle, batteryPercent))
+    }, execute)
+  }
 
-    for (const eventType of eventTypes) {
-      await createAutomaticVehicleMessages({
-        customerId: vehicle.customer_id,
-        vehicleId,
-        eventType,
-        eventKey,
-        ...(isTaskEvent(eventType)
-          ? taskEventContent(eventType, status)
-          : vehicleEventContent(eventType, vehicle, batteryPercent))
-      }, execute)
-    }
+  if (
+    previous.online_state === 'online' &&
+    previous.battery_state === batteryTransition.state &&
+    previousBatteryPercent === storedBatteryPercent &&
+    previous.task_state === taskTransition.state
+  ) return
 
-    await connection.execute(
-      `UPDATE vehicle_notification_states
-       SET online_state = 'online', battery_state = ?, battery_percent = ?, task_state = ?
-       WHERE vehicle_id = ?`,
-      [batteryTransition.state, storedBatteryPercent, taskTransition.state, vehicleId]
-    )
-    return { baseline: false, eventTypes }
-  })
+  await execute(
+    `UPDATE vehicle_notification_states
+     SET online_state = 'online', battery_state = ?, battery_percent = ?, task_state = ?
+     WHERE vehicle_id = ?`,
+    [batteryTransition.state, storedBatteryPercent, taskTransition.state, vehicleId]
+  )
 }
 
 export async function runOfflineVehicleScan(now = new Date()) {
@@ -208,11 +195,16 @@ export async function runOfflineVehicleScan(now = new Date()) {
 async function markVehicleOffline(vehicleId, cutoff) {
   return withTransaction(async (connection) => {
     const execute = createConnectionExecutor(connection)
+    const [lockedVehicle] = await execute(
+      `SELECT id FROM vehicles WHERE id = ? AND status != 'disabled' FOR UPDATE`,
+      [vehicleId]
+    )
+    if (!lockedVehicle) return false
     const [stateRows] = await connection.execute(
       `SELECT online_state
        FROM vehicle_notification_states
        WHERE vehicle_id = ?
-       LIMIT 1 FOR UPDATE`,
+       LIMIT 1`,
       [vehicleId]
     )
     if (stateRows[0]?.online_state !== 'online') return false
