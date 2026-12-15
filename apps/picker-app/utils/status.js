@@ -24,6 +24,7 @@ export const STATUS_NAME_TEXT = {
   claw_tray_servo: '爪盘舵机',
   claw_tray_range: '爪盘测距',
   claw_inner_range: '爪内测距',
+  claw_metal_detection: '金属检测',
   unknown_fault_arm: '未知故障机械臂'
 }
 
@@ -36,6 +37,7 @@ const STATUS_MESSAGE_TEXT = {
   error: '故障',
   fault: '故障',
   faulty: '故障',
+  unknown: '状态未知',
   timeout: '状态超时',
   'software fault': '软件故障',
   'communication fault': '通信故障',
@@ -75,6 +77,25 @@ export function formatStatusMessage(value) {
   const text = String(value || '').trim()
   if (!text) return '-'
   return STATUS_MESSAGE_TEXT[text.toLowerCase()] || text
+}
+
+export function formatFaultDescription(value) {
+  return String(value || '').split(/([；;])/).map((part) => {
+    const match = part.match(/^(\s*)([a-z_][a-z0-9_]*)\s*[:：]\s*(.+)$/i)
+    if (!match) return part
+
+    const [, spacing, code, rawMessage] = match
+    const key = code.toLowerCase()
+    const name = formatStatusName(key)
+    if (name === key) return part
+
+    const message = rawMessage.trim()
+    const labels = [code, name]
+    if (key === 'claw_tray_range') labels.push('爪托测距')
+    const repeatedName = labels.find((label) => message.startsWith(`${label} `))
+    const detail = repeatedName ? message.slice(repeatedName.length).trim() : message
+    return `${spacing}${name}：${formatStatusMessage(detail)}`
+  }).join('')
 }
 
 export function formatPercent(value) {

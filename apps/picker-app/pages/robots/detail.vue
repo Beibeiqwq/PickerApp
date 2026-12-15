@@ -153,7 +153,7 @@
                     <text class="message-title">{{ item.title }}</text>
                     <text class="message-time">{{ shortTime(item.createdAt) }}</text>
                   </view>
-                  <text class="message-desc">{{ item.content || '-' }}</text>
+                  <text class="message-desc">{{ (item.type === 'vehicle_alert' ? formatFaultDescription(item.content) : item.content) || '-' }}</text>
                 </view>
               </view>
             </view>
@@ -178,7 +178,7 @@ import { useVehicleStatus } from '../../composables/useVehicleStatus'
 import { fetchVehicles } from '../../services/vehicleApi'
 import { isAdmin } from '../../stores/session'
 import { formatDate, formatTime, moneyText } from '../../utils/format'
-import { getVehicleLevelText } from '../../utils/status'
+import { formatFaultDescription, getVehicleLevelText } from '../../utils/status'
 // #ifdef H5
 import { request } from '../../services/request'
 // #endif

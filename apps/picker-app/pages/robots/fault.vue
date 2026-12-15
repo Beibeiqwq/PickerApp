@@ -33,7 +33,7 @@
               <UxIcon name="alert" :size="28" />
               <text class="section-title">故障描述</text>
             </view>
-            <text class="section-content">{{ item.description || '暂无故障描述' }}</text>
+            <text class="section-content">{{ formatFaultDescription(item.description) || '暂无故障描述' }}</text>
           </view>
 
           <view class="detail-section">
@@ -101,6 +101,7 @@ import { getUxRoute } from '../../data/uxbox'
 import { getCurrentUser } from '../../stores/session'
 import { updateAdminFaultStatus } from '../../services/adminApi'
 import { fetchFault, fetchFaults, requestFaultSupport } from '../../services/businessApi'
+import { formatFaultDescription } from '../../utils/status'
 
 const id = ref('')
 const vehicleId = ref('')
@@ -185,7 +186,7 @@ function goMessages() {
 }
 
 function causeText(item) {
-  const target = item.description || item.title || '异常部件'
+  const target = formatFaultDescription(item.description) || item.title || '异常部件'
   return `可能与${target}相关，请检查对应部件是否存在异物、连接松动、负载过高或温度异常。`
 }
 
