@@ -1,5 +1,6 @@
 import { config } from '../config.js'
 
+const REQUEST_TIMEOUT_MS = 8000
 let accessTokenCache = null
 
 export async function code2Session(code, fetchImpl = globalThis.fetch) {
@@ -120,7 +121,7 @@ async function requestJson(url, options, fetchImpl) {
   if (typeof fetchImpl !== 'function') {
     throw new Error('当前 Node.js 版本不支持 fetch，请使用 Node.js 18 及以上版本')
   }
-  const response = await fetchImpl(url, options)
+  const response = await fetchImpl(url, { ...options, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) })
   const result = await response.json()
   if (!response.ok) {
     throw wechatError(result, `微信接口请求失败（HTTP ${response.status}）`)

@@ -110,6 +110,10 @@ check_health() {
   curl -fsS --retry 8 --retry-connrefused --retry-delay 1 --connect-timeout 5 --max-time 10 "$1/health" > /dev/null
 }
 
+check_ready() {
+  curl -fsS --retry 8 --retry-connrefused --retry-delay 1 --connect-timeout 5 --max-time 10 "$1/ready" > /dev/null
+}
+
 check_web() {
   local headers
   headers=$(curl -fsS --connect-timeout 5 --max-time 10 -D - -o /dev/null -H 'Accept: text/html' "$1/") &&
@@ -142,6 +146,7 @@ trap 'exit 143' TERM
 npm run migrate-vehicle-binding
 start_app "$server_dir"
 check_health "$local_url"
+check_ready "$local_url"
 check_web "$local_url"
 if [[ -n "$studio_probe" ]]; then
   read -r studio_port studio_host studio_vehicle <<< "$studio_probe"
@@ -153,7 +158,7 @@ pm2 save
 trap - EXIT HUP INT TERM
 
 # Keep the healthy local release if an external HTTPS check fails.
-if ! check_health "$public_url" || ! check_web "$public_url"; then
+if ! check_health "$public_url" || ! check_ready "$public_url" || ! check_web "$public_url"; then
   fail "Release $release_id is active, but the public HTTPS check failed. Check DNS, TLS and Nginx."
 fi
-printf 'Release %s is active. Public health and H5 checks passed.\n' "$release_id"
+printf 'Release %s is active. Public health, readiness and H5 checks passed.\n' "$release_id"

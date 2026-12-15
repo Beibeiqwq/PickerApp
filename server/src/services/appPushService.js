@@ -1,9 +1,9 @@
 import { config } from '../config.js'
 import { pool } from '../db.js'
+import { withDatabaseLock } from '../jobs/databaseLock.js'
 
 const MAX_ATTEMPTS = 3
 const FIRST_RETRY_SECONDS = 15
-const SCAN_LOCK = "SHA2(CONCAT(DATABASE(), ':picker-app-push'), 256)"
 
 export async function runAppPushScan(limit = 20, {
   webhookUrl = config.appPush.webhookUrl,
@@ -101,30 +101,8 @@ async function skipMessage(execute, id, reason) {
   return 'skipped'
 }
 
-async function withScanLock(work) {
-  const connection = await pool.getConnection()
-  let acquired = false
-  let released = true
-  try {
-    const [[row]] = await connection.execute(`SELECT GET_LOCK(${SCAN_LOCK}, 0) AS acquired`)
-    acquired = Number(row.acquired) === 1
-    if (!acquired) return { busy: true, processed: 0 }
-    return await work(async (sql, params = []) => {
-      const [rows] = await connection.execute(sql, params)
-      return rows
-    })
-  } finally {
-    try {
-      if (acquired) {
-        released = false
-        const [[row]] = await connection.execute(`SELECT RELEASE_LOCK(${SCAN_LOCK}) AS released`)
-        released = Number(row.released) === 1
-      }
-    } finally {
-      if (released) connection.release()
-      else connection.destroy()
-    }
-  }
+function withScanLock(work) {
+  return withDatabaseLock(pool, 'picker-app-push', work, { busy: true, processed: 0 })
 }
 
 async function sendAppPush(webhookUrl, authToken, data) {

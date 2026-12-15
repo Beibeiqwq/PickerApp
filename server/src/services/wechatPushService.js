@@ -111,14 +111,16 @@ export async function runWechatPushScan(limit = 20) {
 
   let sent = 0
   let skipped = 0
+  let retried = 0
   let failed = 0
   for (const message of messages) {
     const result = await processWechatMessage(message)
     if (result === 'sent') sent += 1
     if (result === 'skipped') skipped += 1
+    if (result === 'retry') retried += 1
     if (result === 'failed') failed += 1
   }
-  return { processed: messages.length, sent, skipped, failed }
+  return { processed: messages.length, sent, skipped, retried, failed }
 }
 
 async function processWechatMessage(message) {

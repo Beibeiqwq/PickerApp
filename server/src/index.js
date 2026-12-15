@@ -3,6 +3,7 @@ import cors from 'cors'
 import express from 'express'
 import { fileURLToPath } from 'node:url'
 import { config } from './config.js'
+import { pool } from './db.js'
 import authRouter from './routes/auth.js'
 import vehicleRouter from './routes/vehicles.js'
 import adminRouter from './routes/admin.js'
@@ -14,16 +15,12 @@ import wechatRouter from './routes/wechat.js'
 import pushRouter from './routes/push.js'
 import { createWebHosting } from './webHosting.js'
 import { createStudioGateway, studioConfig } from './studioGateway.js'
-import { runAppPushScan } from './services/appPushService.js'
-import { runScheduledBilling } from './services/billingService.js'
-import {
-  runLeaseNotificationScan,
-  runOfflineVehicleScan
-} from './services/automaticMessageService.js'
-import { publishVehicleStatusSnapshots, setupStatusWebSocket } from './ws/statusHub.js'
-import { runWechatPushScan } from './services/wechatPushService.js'
+import { startBackgroundJobs } from './jobs/backgroundJobs.js'
+import { createRuntimeMonitor } from './runtimeMonitor.js'
+import { setupStatusWebSocket } from './ws/statusHub.js'
 
 const app = express()
+const runtime = createRuntimeMonitor(pool, config.mysql.connectionLimit)
 let studio
 try {
   studio = studioConfig(process.env)
@@ -42,12 +39,18 @@ app.use(cors({
     ? config.corsOrigins
     : !config.isProduction
 }))
+app.post('/api/vehicle-status/report', runtime.observeStatusReport)
 app.use(express.json({ limit: '2mb' }))
 app.use('/uploads', express.static(uploadRoot, uploadStaticOptions))
 app.use('/api/uploads-static', express.static(uploadRoot, uploadStaticOptions))
 
 app.get('/health', (req, res) => {
   res.json({ ok: true })
+})
+
+app.get('/ready', async (req, res) => {
+  const ok = await runtime.checkDatabaseReady()
+  res.set('Cache-Control', 'no-store').status(ok ? 200 : 503).json({ ok })
 })
 
 app.use('/api/auth', authRouter)
@@ -78,81 +81,7 @@ if (studioGateway.server) {
   })
 }
 
-setInterval(async () => {
-  try {
-    const result = await runScheduledBilling()
-    if (!result.skipped) {
-      await publishVehicleStatusSnapshots(result.vehicleIds)
-      console.log(`Billing finished: paid=${result.paid}, overdue=${result.overdue}`)
-    }
-  } catch (error) {
-    console.error('Billing task failed', error)
-  }
-}, 60 * 1000)
-
-let offlineScanRunning = false
-setInterval(async () => {
-  if (offlineScanRunning) return
-  offlineScanRunning = true
-  try {
-    await runOfflineVehicleScan()
-  } catch (error) {
-    console.error('Offline notification task failed', error)
-  } finally {
-    offlineScanRunning = false
-  }
-}, 15 * 1000)
-
-let leaseScanRunning = false
-async function scanLeaseNotifications() {
-  if (leaseScanRunning) return
-  leaseScanRunning = true
-  try {
-    await runLeaseNotificationScan()
-  } catch (error) {
-    console.error('Lease notification task failed', error)
-  } finally {
-    leaseScanRunning = false
-  }
-}
-
-setInterval(scanLeaseNotifications, 60 * 60 * 1000)
-scanLeaseNotifications()
-
-let wechatPushScanRunning = false
-async function scanWechatPushes() {
-  if (wechatPushScanRunning) return
-  wechatPushScanRunning = true
-  try {
-    await runWechatPushScan()
-  } catch (error) {
-    console.error('WeChat push task failed', error)
-  } finally {
-    wechatPushScanRunning = false
-  }
-}
-
-setInterval(scanWechatPushes, 5 * 1000)
-scanWechatPushes()
-
-if (config.appPush.webhookUrl) {
-  let appPushScanRunning = false
-  const scanAppPushes = async () => {
-    if (appPushScanRunning) return
-    appPushScanRunning = true
-    try {
-      await runAppPushScan()
-    } catch (error) {
-      console.error('App push task failed', error)
-    } finally {
-      appPushScanRunning = false
-    }
-  }
-
-  setInterval(scanAppPushes, 5 * 1000)
-  void scanAppPushes()
-}
-
 server.listen(config.port, () => {
+  runtime.startLogging(startBackgroundJobs())
   console.log(`Picker status server listening on ${config.port}`)
 })
