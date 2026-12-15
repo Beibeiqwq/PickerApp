@@ -1,93 +1,92 @@
 {
-  "name": "智捡管家",
-  "appid": "__UNI__47D7D72",
-  "description": "PickerApp 多端共用前端（手机 Android/iOS、平板、微信小程序、PC Web）",
-  "versionName": "1.1.0",
-  "versionCode": "110",
-  "transformPx": false,
-  "vueVersion": "3",
-  "app-plus": {
-    "usingComponents": true,
-    "nvueStyleCompiler": "uni-app",
-    "compilerVersion": 3,
-    "screenOrientation": [
-      "portrait-primary",
-      "portrait-secondary",
-      "landscape-primary",
-      "landscape-secondary"
-    ],
-    "safearea": {
-      "bottom": {
-        "offset": "none"
-      }
-    },
-    "splashscreen": {
-      "alwaysShowBeforeRender": true,
-      "waiting": true,
-      "autoclose": true,
-      "delay": 0
-    },
-    "modules": {
-      "Push": {}
-    },
-    "distribute": {
-      "android": {
-        "targetSdkVersion": 33,
-        "pushRegisterMode": "manual",
-        "permissionExternalStorage": { "request": "none" },
-        "permissionPhoneState": { "request": "none" },
-        "permissions": [
-          "<uses-permission android:name=\"android.permission.ACCESS_NETWORK_STATE\"/>",
-          "<uses-permission android:name=\"android.permission.ACCESS_WIFI_STATE\"/>",
-          "<uses-permission android:name=\"android.permission.CAMERA\"/>",
-          "<uses-permission android:name=\"android.permission.VIBRATE\"/>",
-          "<uses-permission android:name=\"android.permission.WAKE_LOCK\"/>",
-          "<uses-permission android:name=\"android.permission.POST_NOTIFICATIONS\"/>"
-        ]
-      },
-      "ios": {
-        "devices": "universal",
-        "privacyDescription": {
-          "NSCameraUsageDescription": "用于拍摄上传鸡房或设备照片",
-          "NSPhotoLibraryUsageDescription": "用于从相册选择上传鸡房或设备照片"
+    "name" : "智捡管家",
+    "appid" : "__UNI__47D7D72",
+    "description" : "PickerApp 多端共用前端（手机 Android/iOS、平板、微信小程序、PC Web）",
+    "versionName" : "1.1.0",
+    "versionCode" : "110",
+    "transformPx" : false,
+    "vueVersion" : "3",
+    "app-plus" : {
+        "usingComponents" : true,
+        "nvueStyleCompiler" : "uni-app",
+        "compilerVersion" : 3,
+        "screenOrientation" : [
+            "portrait-primary",
+            "portrait-secondary",
+            "landscape-primary",
+            "landscape-secondary"
+        ],
+        "safearea" : {
+            "bottom" : {
+                "offset" : "none"
+            }
         },
-        "UIBackgroundModes": [
-          "remote-notification"
-        ]
-      },
-      "sdkConfigs": {
-        "push": {
-          "unipush": {
-            "version": "2",
-            "offline": true
-          }
+        "splashscreen" : {
+            "alwaysShowBeforeRender" : true,
+            "waiting" : true,
+            "autoclose" : true,
+            "delay" : 0
+        },
+        "modules" : {
+            "Push" : {}
+        },
+        "distribute" : {
+            "android" : {
+                "targetSdkVersion" : 33,
+                "pushRegisterMode" : "manual",
+                "permissionExternalStorage" : { "request" : "none" },
+                "permissionPhoneState" : { "request" : "none" },
+                "permissions" : [
+                    "<uses-permission android:name=\"android.permission.ACCESS_NETWORK_STATE\"/>",
+                    "<uses-permission android:name=\"android.permission.ACCESS_WIFI_STATE\"/>",
+                    "<uses-permission android:name=\"android.permission.CAMERA\"/>",
+                    "<uses-permission android:name=\"android.permission.VIBRATE\"/>",
+                    "<uses-permission android:name=\"android.permission.WAKE_LOCK\"/>",
+                    "<uses-permission android:name=\"android.permission.POST_NOTIFICATIONS\"/>"
+                ]
+            },
+            "ios" : {
+                "devices" : "universal",
+                "privacyDescription" : {
+                    "NSCameraUsageDescription" : "用于拍摄上传鸡房或设备照片",
+                    "NSPhotoLibraryUsageDescription" : "用于从相册选择上传鸡房或设备照片"
+                },
+                "UIBackgroundModes" : [ "remote-notification" ]
+            },
+            "sdkConfigs" : {
+                "push" : {
+                    "unipush" : {
+                        "version" : "2",
+                        "offline" : true
+                    }
+                }
+            }
         }
-      }
-    }
-  },
-  "mp-weixin": {
-    "appid": "wx4b2f097cf33dec86",
-    "setting": {
-      "urlCheck": false,
-      "es6": true,
-      "postcss": true,
-      "minified": true
     },
-    "usingComponents": true
-  },
-  "h5": {
-    "title": "智捡管家 - 智能捡蛋机管理平台",
-    "router": {
-      "mode": "hash",
-      "base": "./"
+    "mp-weixin" : {
+        "lazyCodeLoading" : "requiredComponents",
+        "appid" : "wx4b2f097cf33dec86",
+        "setting" : {
+            "urlCheck" : false,
+            "es6" : true,
+            "postcss" : true,
+            "minified" : true
+        },
+        "usingComponents" : true
     },
-    "optimization": {
-      "treeShaking": {
-        "enable": true
-      }
+    "h5" : {
+        "title" : "智捡管家 - 智能捡蛋机管理平台",
+        "router" : {
+            "mode" : "hash",
+            "base" : "./"
+        },
+        "optimization" : {
+            "treeShaking" : {
+                "enable" : true
+            }
+        }
+    },
+    "uniStatistics" : {
+        "enable" : false
     }
-  },
-  "uniStatistics": {
-    "enable": false
-  }
 }

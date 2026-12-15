@@ -1,5 +1,8 @@
 import { getUxRoute, UX_ROUTES } from '../data/uxbox'
 import { getCurrentUser, getToken } from '../stores/session'
+// #ifdef APP-HARMONY
+import { hasHarmonyPrivacyConsent } from '../stores/harmonyPrivacy'
+// #endif
 
 let pendingPush = null
 
@@ -11,6 +14,12 @@ export function takePushTarget() {
 }
 
 export function smartBack(fallbackPageId = 'home_dashboard') {
+  // #ifdef APP-HARMONY
+  if (!hasHarmonyPrivacyConsent()) {
+    uni.navigateBack({ fail: () => uni.reLaunch({ url: '/pages/index/harmony-privacy' }) })
+    return
+  }
+  // #endif
   try {
     const pages = typeof getCurrentPages === 'function' ? getCurrentPages() : []
     if (Array.isArray(pages) && pages.length > 1) {

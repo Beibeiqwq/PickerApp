@@ -1,11 +1,21 @@
+// #ifdef APP-HARMONY
+import { hasHarmonyPrivacyConsent } from './harmonyPrivacy'
+// #endif
+
 const TOKEN_KEY = 'picker_token'
 const USER_KEY = 'picker_user'
 
 export function getToken() {
+  // #ifdef APP-HARMONY
+  if (!hasHarmonyPrivacyConsent()) return ''
+  // #endif
   return uni.getStorageSync(TOKEN_KEY) || ''
 }
 
 export function getCurrentUser() {
+  // #ifdef APP-HARMONY
+  if (!hasHarmonyPrivacyConsent()) return null
+  // #endif
   return uni.getStorageSync(USER_KEY) || null
 }
 

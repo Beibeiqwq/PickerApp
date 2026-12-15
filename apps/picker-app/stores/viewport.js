@@ -1,5 +1,8 @@
 import { computed, reactive } from 'vue'
 import { getRuntimePlatformInfo } from '../config/platform'
+// #ifdef APP-HARMONY
+import { hasHarmonyPrivacyConsent } from './harmonyPrivacy'
+// #endif
 
 export const BREAKPOINTS = {
   TABLET_PORTRAIT: 768,
@@ -35,17 +38,22 @@ let listenerInitialized = false
 export function refreshViewport(resizeSize = null) {
   let sys = {}
   try {
-    // #ifdef MP-WEIXIN
+    // #ifdef MP-WEIXIN || APP-HARMONY
     sys = uni.getWindowInfo() || {}
     // #endif
-    // #ifndef MP-WEIXIN
+    // #ifndef MP-WEIXIN || APP-HARMONY
     sys = uni.getSystemInfoSync() || {}
     // #endif
   } catch {
     sys = {}
   }
 
+  // #ifdef APP-HARMONY
+  const runtimeInfo = hasHarmonyPrivacyConsent() ? getRuntimePlatformInfo() : null
+  // #endif
+  // #ifndef APP-HARMONY
   const runtimeInfo = getRuntimePlatformInfo()
+  // #endif
   const windowWidth = Number(
     resizeSize?.windowWidth || sys.windowWidth || sys.screenWidth || 375
   )
@@ -84,6 +92,9 @@ export function refreshViewport(resizeSize = null) {
   viewportState.safeAreaRight = Number(safeInsets.right || 0)
   viewportState.orientation = windowWidth > windowHeight ? 'landscape' : 'portrait'
   viewportState.mode = mode
+  // #ifdef APP-HARMONY
+  if (!runtimeInfo) return viewportState
+  // #endif
   viewportState.isTabletDevice = runtimeInfo.isTablet || (windowWidth >= BREAKPOINTS.TABLET_PORTRAIT && windowWidth < BREAKPOINTS.PC_DESKTOP)
   viewportState.isIOS = runtimeInfo.isIOS
   viewportState.isAndroid = runtimeInfo.isAndroid
