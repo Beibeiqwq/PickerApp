@@ -16,6 +16,7 @@ import { parseStatusJson } from '../utils/statusNormalizer.js'
 import { isVehicleOnline, vehicleOnlineRemainingMs } from '../utils/vehicleOnline.js'
 
 const subscriptions = new Map()
+let broadcastSequence = 0
 const HEARTBEAT_INTERVAL_MS = 30 * 1000
 const ACCESS_REVOKED_CLOSE_CODE = 4003
 const ACCESS_REVOKED_MESSAGE = '账号或车辆权限已变更，实时状态连接已断开'
@@ -82,10 +83,12 @@ export function setupStatusWebSocket(server) {
   return wss
 }
 
-export async function publishVehicleStatus(vehicleId, status) {
+export async function publishVehicleStatus(vehicleId, status, reportedAt = status.updatedAt) {
   const clients = subscriptions.get(vehicleId)
   if (!clients) return
 
+  const sequence = ++broadcastSequence
+  const reportTime = new Date(reportedAt).getTime() || 0
   const billingByScope = new Map()
   const depositByCustomer = new Map()
   await Promise.all([...clients].map(async (ws) => {
@@ -108,9 +111,13 @@ export async function publishVehicleStatus(vehicleId, status) {
           depositByCustomer.get(ws.customerId)
         ])
         if (ws.revoked || ws.readyState !== ws.OPEN) return
+        // A later report can finish its billing and deposit queries first.
+        const last = ws.lastStatusBroadcast
+        if (last && (reportTime < last.reportTime || (reportTime === last.reportTime && sequence < last.sequence))) return
 
         const payload = buildStatusPayloadForClient(vehicleId, status, ws, billingState, depositState)
         ws.send(JSON.stringify(payload))
+        ws.lastStatusBroadcast = { reportTime, sequence }
       } catch (error) {
         console.error('Failed to publish vehicle status', error)
       }
@@ -125,8 +132,8 @@ export async function publishVehicleStatusSnapshots(vehicleIds) {
 
 export async function publishVehicleStatusSnapshot(vehicleId) {
   if (!subscriptions.has(vehicleId)) return
-  const status = await loadLatestVehicleStatus(vehicleId)
-  await publishVehicleStatus(vehicleId, status)
+  const { status, reportedAt } = await loadLatestVehicleStatus(vehicleId)
+  await publishVehicleStatus(vehicleId, status, reportedAt)
 }
 
 export function buildBillingStatusPayload(status = {}, billingState = {}) {
@@ -254,17 +261,20 @@ function billingScopeForSocket(ws) {
 
 async function loadLatestVehicleStatus(vehicleId) {
   const rows = await query(
-    `SELECT status_json, updated_at
+    `SELECT status_json, updated_at,
+            JSON_UNQUOTE(JSON_EXTRACT(status_json, '$.updatedAt')) AS reported_at
      FROM vehicle_status_latest
      WHERE vehicle_id = ?
      LIMIT 1`,
     [vehicleId]
   )
   const latest = rows[0]
-  if (!latest) return createOfflineStatus(vehicleId, '-')
-  if (!isVehicleOnline(latest.updated_at)) return createOfflineStatus(vehicleId, latest.updated_at)
-  return parseStatusJson(latest.status_json, { vehicleId, updatedAt: latest.updated_at }) ||
-    createOfflineStatus(vehicleId, latest.updated_at)
+  if (!latest) return { status: createOfflineStatus(vehicleId, '-'), reportedAt: '-' }
+  const reportedAt = Number.isFinite(Date.parse(latest.reported_at)) ? latest.reported_at : latest.updated_at
+  const status = isVehicleOnline(latest.updated_at)
+    ? parseStatusJson(latest.status_json, { vehicleId, updatedAt: latest.updated_at })
+    : null
+  return { status: status || createOfflineStatus(vehicleId, latest.updated_at), reportedAt }
 }
 
 function createOfflineStatus(vehicleId, updatedAt) {

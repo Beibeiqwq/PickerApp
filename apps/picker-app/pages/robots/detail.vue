@@ -333,10 +333,18 @@ function goMessages() {
 }
 
 async function openMessage(item) {
-  await ensureRead(item)
-  if (item.level === 'danger') {
-    uni.navigateTo({ url: `${getUxRoute('picker_robot_fault_details')}?vehicleId=${item.vehicleId || vehicleId.value}` })
+  const read = await ensureRead(item)
+  const showReadFailure = () => {
+    if (!read) uni.showToast({ title: '标为已读失败', icon: 'none' })
   }
+  if (item.level === 'danger') {
+    uni.navigateTo({
+      url: `${getUxRoute('picker_robot_fault_details')}?vehicleId=${item.vehicleId || vehicleId.value}`,
+      complete: showReadFailure
+    })
+    return
+  }
+  showReadFailure()
 }
 
 function messageIcon(level) {

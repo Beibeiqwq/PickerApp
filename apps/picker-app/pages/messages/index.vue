@@ -191,54 +191,58 @@ async function handleMarkAllRead() {
 
 async function openMessage(item) {
   const read = await ensureRead(item)
-  if (isDepositRefundMessage(item)) return openDepositRefundMessage(item)
-  if (isFaultMessage(item)) return openFaultMessage(item)
-  if (hasAutomaticTarget(item)) return openAutomaticMessage(item)
+  const url = messageTarget(item)
+  if (url) {
+    uni.navigateTo({
+      url,
+      complete: () => {
+        if (!read) uni.showToast({ title: '标为已读失败', icon: 'none' })
+      }
+    })
+    return
+  }
   uni.showToast({ title: read ? '消息已读' : '标为已读失败', icon: 'none' })
 }
 
-function openDepositRefundMessage(item) {
+function messageTarget(item) {
+  if (isDepositRefundMessage(item)) return depositRefundTarget(item)
+  if (isFaultMessage(item)) return faultTarget(item)
+  if (hasAutomaticTarget(item)) return automaticTarget(item)
+  return ''
+}
+
+function depositRefundTarget(item) {
   if (adminMode.value && item.type === 'deposit_refund_request') {
     const requestId = encodeURIComponent(item.eventKey || '')
-    uni.navigateTo({ url: `${getUxRoute('admin_deposit_refunds')}?requestId=${requestId}` })
-    return
+    return `${getUxRoute('admin_deposit_refunds')}?requestId=${requestId}`
   }
   const vehicleQuery = item.vehicleId
     ? `?vehicleId=${encodeURIComponent(item.vehicleId)}`
     : ''
-  uni.navigateTo({ url: `${getUxRoute('picker_robot_deposit_info')}${vehicleQuery}` })
+  return `${getUxRoute('picker_robot_deposit_info')}${vehicleQuery}`
 }
 
-function openFaultMessage(item) {
+function faultTarget(item) {
   const query = item.faultId
     ? `?id=${encodeURIComponent(item.faultId)}`
     : `?vehicleId=${encodeURIComponent(item.vehicleId || '')}`
-  uni.navigateTo({ url: `${getUxRoute('picker_robot_fault_details')}${query}` })
+  return `${getUxRoute('picker_robot_fault_details')}${query}`
 }
 
-function openAutomaticMessage(item) {
+function automaticTarget(item) {
   const vehicleQuery = item.vehicleId
     ? `?vehicleId=${encodeURIComponent(item.vehicleId)}`
     : ''
-  if (['vehicle_online', 'vehicle_offline', 'battery_full', 'battery_low', 'battery_critical'].includes(item.eventType)) {
-    uni.navigateTo({ url: `${getUxRoute('picker_robot_real_time_status')}${vehicleQuery}` })
-    return
-  }
   if (['balance_insufficient', 'billing_paid', 'overdue_settled'].includes(item.eventType)) {
-    uni.navigateTo({ url: getUxRoute('account_balance') })
-    return
+    return getUxRoute('account_balance')
   }
   if (['lease_renewal_reminder', 'lease_expired'].includes(item.eventType)) {
-    uni.navigateTo({ url: `${getUxRoute('picker_robot_rental_status')}${vehicleQuery}` })
-    return
+    return `${getUxRoute('picker_robot_rental_status')}${vehicleQuery}`
   }
   if (['fault_processing', 'fault_resolved'].includes(item.eventType)) {
-    openFaultMessage(item)
-    return
+    return faultTarget(item)
   }
-  if (['task_started', 'task_completed', 'task_failed'].includes(item.eventType)) {
-    uni.navigateTo({ url: `${getUxRoute('picker_robot_real_time_status')}${vehicleQuery}` })
-  }
+  return `${getUxRoute('picker_robot_real_time_status')}${vehicleQuery}`
 }
 
 function isFaultMessage(item) {
