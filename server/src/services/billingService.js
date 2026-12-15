@@ -628,3 +628,77 @@ export function buildVehicleOverdueFilter(vehicleIds, filters = {}, columnName =
     params
   }
 }
+
+export async function reconcileUserBilling(userId, customerId) {
+  const settlement = await settleOverdueForUser(userId, customerId)
+  const billing = await runBillingForUser(userId, customerId)
+  return {
+    vehicleIds: [...settlement.vehicleIds, ...billing.vehicleIds],
+    result: summarizeBillingChanges(settlement, billing)
+  }
+}
+
+export function summarizeBillingChanges(settleResult = {}, billingResult = {}) {
+  const result = {
+    settled: Number(settleResult.settled || 0),
+    paid: Number(billingResult.paid || 0),
+    overdue: Number(billingResult.overdue || 0),
+    skipped: Boolean(billingResult.skipped),
+    orderNos: [...(settleResult.orderNos || []), ...(billingResult.orderNos || [])]
+  }
+  const messages = []
+  if (result.settled > 0) messages.push(`补扣 ${result.settled} 笔`)
+  if (result.paid > 0) messages.push(`新扣 ${result.paid} 笔`)
+  if (result.overdue > 0) messages.push(`新增欠费 ${result.overdue} 笔`)
+  result.message = messages.length > 0 ? messages.join('，') : '本次没有新增扣费'
+  return result
+}
+
+export async function setUserBalance(actor, userId, nextBalance) {
+  return withTransaction(async (connection) => {
+    const [users] = await connection.execute(
+      `SELECT id, customer_id, balance_cents
+       FROM users
+       WHERE id = ? AND customer_id = ?
+       LIMIT 1 FOR UPDATE`,
+      [userId, actor.customer_id]
+    )
+    const target = users[0]
+    if (!target) throw httpError(404, '用户不存在或无权管理')
+
+    const diff = nextBalance - Number(target.balance_cents || 0)
+    const transactionOrderNo = await nextOrderNo(connection, ORDER_PREFIX.adjustment)
+    await connection.execute(
+      `UPDATE users SET balance_cents = ? WHERE id = ? AND customer_id = ?`,
+      [nextBalance, userId, actor.customer_id]
+    )
+    await connection.execute(
+      `INSERT INTO account_transactions
+       (customer_id, user_id, order_no, type, title, amount_cents, balance_after_cents, remark)
+       VALUES (?, ?, ?, 'adjust', '管理员调整余额', ?, ?, ?)`,
+      [actor.customer_id, userId, transactionOrderNo, diff, nextBalance, `管理员 ${actor.username} 设置余额`]
+    )
+    return transactionOrderNo
+  })
+}
+
+export async function saveVehicleBillingSettings(customerId, vehicleId, amount, enabled) {
+  const mode = 'day'
+  const vehicles = await query(
+    `SELECT id FROM vehicles WHERE id = ? AND customer_id = ? LIMIT 1`,
+    [vehicleId, customerId]
+  )
+  if (vehicles.length === 0) {
+    throw httpError(404, '车辆不存在或无权管理')
+  }
+
+  await query(
+    `INSERT INTO vehicle_billing_settings (vehicle_id, mode, amount_cents, enabled)
+     VALUES (?, ?, ?, ?)
+     ON DUPLICATE KEY UPDATE
+       mode = VALUES(mode),
+       amount_cents = VALUES(amount_cents),
+       enabled = VALUES(enabled)`,
+    [vehicleId, mode, amount, enabled ? 1 : 0]
+  )
+}
