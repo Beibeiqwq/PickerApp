@@ -58,9 +58,11 @@
                 <text class="users-balance">¥{{ adminMoney(user.balance_cents) }}</text>
                 <text class="users-account">¥{{ adminMoney(user.total_recharge_cents) }}</text>
               </view>
+              <text :class="{ 'users-overdue': user.overdue_cents > 0 }" role="cell">¥{{ adminMoney(user.overdue_cents) }}</text>
               <text role="cell">{{ adminTime(user.created_at) }}</text>
               <view class="users-row-actions" role="cell">
                 <button class="users-link" :disabled="locked" @click="openPanel(user, 'view')">查看</button>
+                <button class="users-link" :disabled="locked" @click="viewTransactions(user)">查看流水</button>
                 <button class="users-link" :disabled="locked" @click="openPanel(user, 'edit')">编辑</button>
                 <button
                   class="users-link users-link-danger"
@@ -106,14 +108,14 @@
 import { computed, onMounted, ref } from 'vue'
 import AdminUserPanel from '../../components/uxbox/AdminUserPanel.vue'
 import UxShell from '../../components/uxbox/UxShell.vue'
-import { resolveUxImageUrl } from '../../data/uxbox'
+import { getUxRoute, resolveUxImageUrl } from '../../data/uxbox'
 import { deleteUser, fetchAdminUsers } from '../../services/adminApi'
 import { getCurrentUser } from '../../stores/session'
 import { adminMoney, adminRole, adminTime, adminUserName } from '../../utils/adminDisplay'
 
 const PAGE_SIZE = 20
 const headings = [
-  '用户名称 / 账号', '手机号', '角色', '绑定车辆数', '在线 / 离线', '余额 / 累计充值', '创建时间', '操作'
+  '用户名称 / 账号', '手机号', '角色', '绑定车辆数', '在线 / 离线', '余额 / 累计充值', '当前欠费', '创建时间', '操作'
 ]
 const users = ref([])
 const searchKeyword = ref('')
@@ -163,6 +165,10 @@ function resetSearch() {
 function openPanel(user, mode) {
   activeUserId.value = user.id
   panelMode.value = mode
+}
+
+function viewTransactions(user) {
+  uni.navigateTo({ url: `${getUxRoute('admin_transactions')}?userId=${encodeURIComponent(user.id)}` })
 }
 
 function closePanel() {
@@ -286,7 +292,7 @@ async function removeUser(user) {
   font-size: 12px;
 }
 
-@media (min-width: 1300px) {
+@media (min-width: 1450px) {
   .users-scroll-hint {
     display: none;
   }
@@ -297,13 +303,13 @@ async function removeUser(user) {
 }
 
 .users-table {
-  min-width: 970px;
+  min-width: 1140px;
   border-top: 1px solid #e2e8f0;
 }
 
 .users-row {
   display: grid;
-  grid-template-columns: minmax(155px, 1.3fr) minmax(102px, 0.85fr) 78px 78px 84px minmax(115px, 1fr) minmax(136px, 1fr) 145px;
+  grid-template-columns: minmax(155px, 1.3fr) minmax(102px, 0.85fr) 78px 78px 84px minmax(115px, 1fr) minmax(88px, 0.8fr) minmax(136px, 1fr) 212px;
   align-items: center;
   gap: 8px;
   min-height: 66px;
@@ -378,6 +384,11 @@ async function removeUser(user) {
 
 .users-balance {
   color: #0b62a4;
+  font-weight: 650;
+}
+
+.users-overdue {
+  color: #b42318;
   font-weight: 650;
 }
 

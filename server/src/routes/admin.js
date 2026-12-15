@@ -84,10 +84,15 @@ router.get('/transactions', asyncHandler(async (req, res) => {
   const limit = normalizeLimit(req.query.limit)
   const offset = normalizeOffset(req.query.offset)
   const keyword = String(req.query.q || '').trim()
+  const userId = String(req.query.userId || '').trim()
   const params = [req.user.customer_id]
   let filterSql = ''
+  if (userId) {
+    filterSql += ' AND t.user_id = ?'
+    params.push(userId)
+  }
   if (keyword) {
-    filterSql = ` AND (
+    filterSql += ` AND (
       t.order_no LIKE ?
       OR r.order_no LIKE ?
       OR u.username LIKE ?
@@ -123,7 +128,7 @@ router.get('/transactions', asyncHandler(async (req, res) => {
      )
      LEFT JOIN vehicles v ON v.id = r.vehicle_id
      WHERE t.customer_id = ?${filterSql}
-     ORDER BY t.created_at DESC
+     ORDER BY t.created_at DESC, t.id DESC
      LIMIT ${limit + 1} OFFSET ${offset}`,
     params
   )

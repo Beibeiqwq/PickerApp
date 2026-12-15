@@ -1,15 +1,15 @@
 <template>
-  <UxShell title="流水明细" active-tab="profile" show-back>
+  <UxShell :title="userId ? '用户流水' : '流水明细'" active-tab="profile" show-back>
     <view class="ux-content">
       <view :class="wideWeb ? 'finance-panel' : 'ux-split-layout'">
         <view :class="wideWeb ? 'finance-toolbar' : 'ux-split-panel'">
-          <text v-if="wideWeb" class="finance-title">账户流水</text>
+          <text v-if="wideWeb" class="finance-title">{{ heading }}</text>
           <view :class="wideWeb ? 'finance-search' : 'search-card'">
             <input
               v-model="keyword"
               :class="wideWeb ? 'finance-input' : 'search-input'"
               confirm-type="search"
-              placeholder="查询订单号、用户、车辆或标题"
+              :placeholder="userId ? '查询订单号、车辆或标题' : '查询订单号、用户、车辆或标题'"
               @blur="keyword = $event.detail.value"
               @confirm="refresh($event.detail.value)"
             />
@@ -28,7 +28,7 @@
 
         <template v-if="wideWeb">
           <view class="finance-scroll">
-            <view class="finance-table transactions-table" role="table" aria-label="账户流水">
+            <view class="finance-table transactions-table" role="table" :aria-label="heading">
               <view class="finance-row finance-head" role="row">
                 <text role="columnheader">交易事项</text>
                 <text role="columnheader">用户</text>
@@ -60,7 +60,7 @@
           </view>
           <view v-if="loadFailed" class="finance-state error" role="alert">账户流水加载失败，请重试</view>
           <view v-else-if="!transactions.length" class="finance-state">
-            {{ refreshing ? '正在加载流水…' : '暂无流水记录' }}
+            {{ refreshing ? '正在加载流水…' : emptyText }}
           </view>
           <view v-if="transactions.length" class="finance-footer">
             <text>已加载 {{ transactions.length }} 条</text>
@@ -71,13 +71,13 @@
         <view v-else class="ux-split-panel">
           <view class="ux-card">
             <view class="ux-between transaction-heading">
-              <text class="ux-section-title">账户流水</text>
+              <text class="ux-section-title">{{ heading }}</text>
               <button class="mini-button" :loading="refreshing" :disabled="locked" @click="refresh()">刷新</button>
             </view>
 
             <view v-if="loadFailed" class="empty" role="alert">账户流水加载失败，请重试</view>
             <view v-else-if="transactions.length === 0" class="empty">
-              {{ refreshing ? '正在加载流水…' : '暂无流水记录' }}
+              {{ refreshing ? '正在加载流水…' : emptyText }}
             </view>
 
             <view v-for="item in transactions" :key="item.id" class="transaction-row">
@@ -105,7 +105,8 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref } from 'vue'
+import { onLoad } from '@dcloudio/uni-app'
 import UxShell from '../../components/uxbox/UxShell.vue'
 import { fetchAdminTransactions } from '../../services/adminApi'
 import { useViewport } from '../../stores/viewport'
@@ -117,21 +118,27 @@ const hasMore = ref(false)
 const refreshing = ref(false)
 const loadingMore = ref(false)
 const loadFailed = ref(false)
+const userId = ref('')
 const keyword = ref('')
 const appliedKeyword = ref('')
+const heading = computed(() => userId.value ? '该用户的账户流水' : '账户流水')
+const emptyText = computed(() => userId.value ? '该用户暂无匹配的流水记录' : '暂无流水记录')
 const locked = computed(() => refreshing.value || loadingMore.value)
 const { viewport, isSplitView } = useViewport()
 const wideWeb = computed(() => viewport.isH5 && isSplitView.value)
 const typeTone = { recharge: 'green', deduct: 'amber', adjust: 'blue' }
 
-onMounted(() => refresh())
+onLoad((options = {}) => {
+  userId.value = options.userId || ''
+  refresh()
+})
 
 async function refresh(query = appliedKeyword.value) {
   if (locked.value) return
   refreshing.value = true
   loadFailed.value = false
   try {
-    const data = await fetchAdminTransactions({ limit: PAGE_SIZE, offset: 0, q: query })
+    const data = await fetchAdminTransactions({ limit: PAGE_SIZE, offset: 0, q: query, userId: userId.value })
     transactions.value = data.items || []
     hasMore.value = Boolean(data.page?.hasMore)
     appliedKeyword.value = query
@@ -152,7 +159,8 @@ async function loadMore() {
     const data = await fetchAdminTransactions({
       limit: PAGE_SIZE,
       offset: transactions.value.length,
-      q: appliedKeyword.value
+      q: appliedKeyword.value,
+      userId: userId.value
     })
     transactions.value = transactions.value.concat(data.items || [])
     hasMore.value = Boolean(data.page?.hasMore)

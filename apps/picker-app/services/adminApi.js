@@ -25,9 +25,9 @@ export function fetchAdminDashboard() {
   return request({ url: '/api/admin/dashboard', method: 'GET' })
 }
 
-export async function fetchAdminTransactions({ limit, offset, q } = {}) {
+export async function fetchAdminTransactions({ limit, offset, q, userId } = {}) {
   const data = await request({
-    url: withParams('/api/admin/transactions', { limit, offset, q }),
+    url: withParams('/api/admin/transactions', { limit, offset, q, userId }),
     method: 'GET'
   })
   return {
