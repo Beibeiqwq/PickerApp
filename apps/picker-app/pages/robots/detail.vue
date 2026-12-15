@@ -40,6 +40,11 @@
             </view>
 
             <view v-if="loading" class="empty-card">正在加载后端数据...</view>
+            <view v-else-if="loadError" class="empty-card" role="alert">
+              <text>{{ loadError }}</text>
+              <button class="ux-action-button ghost retry-button" @click="loadDetail">重试</button>
+            </view>
+            <view v-else-if="!vehicle" class="empty-card">未找到当前小车</view>
 
             <view v-if="depositBlocked" class="blocked-card">
               <view class="blocked-icon">
@@ -121,45 +126,17 @@
             </view>
           </view>
           <view class="ux-split-panel">
-            <view class="status-list">
-              <view v-for="item in metricCards" :key="item.label" class="status-card">
-                <view class="metric-left">
-                  <view class="metric-icon">
-                    <UxIcon :name="item.icon" :size="34" />
-                  </view>
-                  <view>
-                    <text class="metric-label">{{ item.label }}</text>
-                    <view class="metric-value-row">
-                      <text class="metric-value">{{ item.value }}</text>
-                      <text v-if="item.unit" class="metric-unit">{{ item.unit }}</text>
-                    </view>
-                  </view>
-                </view>
-              </view>
-              <text class="status-update">最后更新：{{ status.updatedAt || formatTime(displayVehicle.updatedAt) }}</text>
-            </view>
-
-            <view class="ux-card">
-              <text class="ux-section-title">小车状态</text>
-              <view class="ux-info-row">
-                <text class="ux-info-label">外设</text>
-                <text class="ux-info-value">{{ status.devices.length ? status.devices.length + ' 项' : '暂无数据' }}</text>
-              </view>
-              <view class="ux-info-row">
-                <text class="ux-info-label">机械臂</text>
-                <text class="ux-info-value">{{ status.arm.level === 'UNKNOWN' ? '暂无数据' : levelText(status.arm.level) }}</text>
-              </view>
-              <view class="ux-info-row">
-                <text class="ux-info-label">导航</text>
-                <text class="ux-info-value">{{ status.route.state === 'UNKNOWN' ? '暂无数据' : status.route.state }}</text>
-              </view>
-            </view>
+            <VehicleStatusSummary :status="status" :vehicle="displayVehicle" />
             <view class="ux-card">
               <view class="ux-between message-head">
                 <text class="ux-section-title">最新消息</text>
                 <text class="section-link" @click="goMessages">查看全部</text>
               </view>
               <view v-if="messageLoading" class="inline-empty">正在加载消息...</view>
+              <view v-else-if="messageFailed" class="inline-empty" role="alert">
+                <text>消息加载失败</text>
+                <button class="ux-action-button ghost retry-button" @click="loadMessages()">重试</button>
+              </view>
               <view v-else-if="latestMessages.length === 0" class="inline-empty">暂无当前小车消息</view>
               <view
                 v-for="item in latestMessages"
@@ -195,10 +172,13 @@ import UxShell from '../../components/uxbox/UxShell.vue'
 import UxIcon from '../../components/uxbox/UxIcon.vue'
 import VehicleId from '../../components/uxbox/VehicleId.vue'
 import { getUxRobotImage, getUxRoute } from '../../data/uxbox'
-import { fetchMessages, markMessageRead } from '../../services/businessApi'
+import VehicleStatusSummary from '../../components/robots/VehicleStatusSummary.vue'
+import { useMessageList } from '../../composables/useMessageList'
 import { useVehicleStatus } from '../../composables/useVehicleStatus'
 import { fetchVehicles } from '../../services/vehicleApi'
 import { isAdmin } from '../../stores/session'
+import { formatDate, formatTime, moneyText } from '../../utils/format'
+import { getVehicleLevelText } from '../../utils/status'
 // #ifdef H5
 import { request } from '../../services/request'
 // #endif
@@ -211,9 +191,11 @@ const routeHenhouseId = ref('')
 const vehicle = ref(null)
 const adminMode = ref(false)
 const { status, hasStatus } = useVehicleStatus(vehicleId)
-const messages = ref([])
-const loading = ref(false)
-const messageLoading = ref(false)
+const loading = ref(true)
+const loadError = ref('')
+const {
+  messages, loading: messageLoading, failed: messageFailed, loadMessages, ensureRead
+} = useMessageList(() => ({ vehicleId: vehicleId.value }))
 
 // #ifdef H5
 const openingStudio = ref(false)
@@ -260,32 +242,15 @@ const billingBlocked = computed(() => Boolean(
 ))
 const overdueCents = computed(() => hasStatus.value ? status.value.overdueCents : displayVehicle.value.overdueCents)
 const depositPendingCents = computed(() => hasStatus.value ? status.value.depositPendingCents : displayVehicle.value.depositPendingCents)
-const pickupCount = computed(() => status.value.collectedEggsToday ?? status.value.eggCount ?? status.value.pickupCount ??
-  displayVehicle.value.collectedEggsToday ?? displayVehicle.value.eggCount ?? displayVehicle.value.pickupCount ?? '-')
 const depositMessage = computed(() => {
   return status.value.depositMessage ||
     displayVehicle.value.depositMessage ||
     '该小车押金未缴纳，暂不能查看实时状态或投入使用。'
 })
-const batteryText = computed(() => {
-  const value = status.value.battery?.percent ?? displayVehicle.value.batteryPercent
-  return typeof value === 'number' ? `${value.toFixed(1)}` : '-'
-})
-const weightAvailable = computed(() => status.value.weightValid === true && typeof status.value.totalWeightKg === 'number')
-const totalWeightText = computed(() => {
-  if (status.value.weightOverload) return '超载'
-  if (!weightAvailable.value) return '暂无数据'
-  return status.value.totalWeightKg.toFixed(2)
-})
-const loadRateText = computed(() => {
-  if (status.value.weightOverload) return '超载'
-  if (!weightAvailable.value || typeof status.value.loadRatePercent !== 'number') return '暂无数据'
-  return status.value.loadRatePercent.toFixed(1)
-})
 const statusText = computed(() => {
   if (depositBlocked.value) return '押金未缴'
   if (billingBlocked.value) return status.value.billingReason || displayVehicle.value.billingReason || '欠费暂停'
-  return status.value.overall?.text || levelText(displayVehicle.value.overallLevel)
+  return status.value.overall?.text || getVehicleLevelText(displayVehicle.value.overallLevel)
 })
 const statusClass = computed(() => {
   if (depositBlocked.value || billingBlocked.value) return 'danger'
@@ -308,14 +273,7 @@ const depositStatusText = computed(() => {
 const henhouseText = computed(() => displayVehicle.value.henhouseName || displayVehicle.value.henhouseId || '-')
 const latestMessages = computed(() => messages.value.slice(0, 2))
 const robotImage = computed(() => getUxRobotImage(displayVehicle.value))
-const metricCards = computed(() => [
-  { label: '电池电量', value: batteryText.value, unit: batteryText.value === '-' ? '' : '%', icon: 'zap' },
-  { label: '取货数量', value: pickupCount.value, unit: '', icon: 'egg' },
-  { label: '总重量', value: totalWeightText.value, unit: weightAvailable.value ? 'kg' : '', icon: 'weight' },
-  { label: '负载率', value: loadRateText.value, unit: weightAvailable.value && typeof status.value.loadRatePercent === 'number' ? '%' : '', icon: 'package' }
-])
-
-onLoad((options) => {
+onLoad((options = {}) => {
   vehicleId.value = options.vehicleId || options.id || ''
   routeName.value = decodeURIComponent(options.name || '')
   routeHenhouseId.value = options.henhouseId || ''
@@ -324,32 +282,21 @@ onLoad((options) => {
 
 onShow(() => {
   adminMode.value = isAdmin()
+  if (!vehicleId.value) return
   loadDetail()
   loadMessages()
 })
 
 async function loadDetail() {
-  if (!vehicleId.value) return
   loading.value = true
+  loadError.value = ''
   try {
     const vehicleData = await fetchVehicles()
-    vehicle.value = (vehicleData.items || []).find((item) => item.id === vehicleId.value) || displayVehicle.value
+    vehicle.value = (vehicleData.items || []).find((item) => item.id === vehicleId.value) || null
   } catch (error) {
-    uni.showToast({ title: error.message || '加载失败', icon: 'none' })
+    loadError.value = error.message || '小车详情加载失败'
   } finally {
     loading.value = false
-  }
-}
-
-async function loadMessages() {
-  if (!vehicleId.value) return
-  messageLoading.value = true
-  try {
-    messages.value = await fetchMessages(vehicleId.value)
-  } catch (error) {
-    uni.showToast({ title: error.message || '消息加载失败', icon: 'none' })
-  } finally {
-    messageLoading.value = false
   }
 }
 
@@ -386,53 +333,16 @@ function goMessages() {
 }
 
 async function openMessage(item) {
-  if (!item.read) {
-    try {
-      await markMessageRead(item.id)
-      item.read = true
-    } catch {}
-  }
+  await ensureRead(item)
   if (item.level === 'danger') {
     uni.navigateTo({ url: `${getUxRoute('picker_robot_fault_details')}?vehicleId=${item.vehicleId || vehicleId.value}` })
   }
-}
-
-function levelText(level) {
-  const map = {
-    OK: '正常',
-    WARN: '告警',
-    ERROR: '故障'
-  }
-  return map[String(level || '').toUpperCase()] || '等待数据'
 }
 
 function messageIcon(level) {
   if (level === 'danger') return 'alert'
   if (level === 'warn') return 'bell'
   return 'message'
-}
-
-function moneyText(value) {
-  return (Number(value || 0) / 100).toFixed(2)
-}
-
-function formatTime(value) {
-  if (!value || value === '-') return '-'
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return value
-  const pad = (num) => String(num).padStart(2, '0')
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
-}
-
-function formatDate(value) {
-  if (!value || value === '-') return ''
-  const text = String(value)
-  const match = text.match(/^(\d{4})-(\d{2})-(\d{2})/)
-  if (match) return `${match[1]}-${match[2]}-${match[3]}`
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return value
-  const pad = (num) => String(num).padStart(2, '0')
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
 }
 
 function shortTime(value) {
@@ -604,31 +514,6 @@ function shortTime(value) {
   flex-shrink: 0;
 }
 
-.status-list {
-  display: flex;
-  flex-direction: column;
-  gap: 18rpx;
-  margin-bottom: 22rpx;
-}
-
-.status-card {
-  padding: 24rpx;
-  width: 100%;
-  border: 1rpx solid #e2e8f0;
-  border-radius: 16rpx;
-  background: #ffffff;
-  box-sizing: border-box;
-  box-shadow: 0 8rpx 24rpx rgba(15, 23, 42, 0.04);
-}
-
-.metric-left {
-  display: flex;
-  align-items: center;
-  gap: 20rpx;
-  min-width: 0;
-}
-
-.metric-icon,
 .message-icon {
   width: 64rpx;
   height: 64rpx;
@@ -639,37 +524,6 @@ function shortTime(value) {
   background: #ecfeff;
   color: #0f8f99;
   flex-shrink: 0;
-}
-
-.metric-label {
-  display: block;
-  color: #697586;
-  font-size: 24rpx;
-}
-
-.metric-value-row {
-  display: flex;
-  align-items: baseline;
-  gap: 6rpx;
-  margin-top: 6rpx;
-}
-
-.metric-value {
-  color: #16a34a;
-  font-size: 42rpx;
-  font-weight: 900;
-  line-height: 1.1;
-}
-
-.metric-unit {
-  color: #697586;
-  font-size: 23rpx;
-}
-
-.status-update {
-  color: #697586;
-  font-size: 22rpx;
-  text-align: center;
 }
 
 .action-list {
@@ -746,6 +600,11 @@ function shortTime(value) {
   border: 1rpx solid #e2e8f0;
   border-radius: 16rpx;
   background: #ffffff;
+}
+
+.retry-button {
+  width: auto;
+  margin: 16rpx 0 0;
 }
 
 .danger {

@@ -118,10 +118,11 @@ import { computed, ref } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import UxShell from '../../components/uxbox/UxShell.vue'
 import UxIcon from '../../components/uxbox/UxIcon.vue'
+import { useMessageList } from '../../composables/useMessageList'
 import { getUxRoute } from '../../data/uxbox'
 import { getCurrentUser } from '../../stores/session'
-import { fetchMessagePage, markAllMessagesRead, markMessageRead } from '../../services/businessApi'
 import { useViewport } from '../../stores/viewport'
+import { formatTime } from '../../utils/format'
 
 const PAGE_SIZE = 20
 const categories = [
@@ -133,12 +134,6 @@ const categories = [
   { type: 'automatic', label: '自动提醒' }
 ]
 const categoryLabels = Object.fromEntries(categories.map(({ type, label }) => [type, label]))
-const messages = ref([])
-const loading = ref(false)
-const loadingMore = ref(false)
-const markingAllRead = ref(false)
-const failed = ref(false)
-const nextCursor = ref('')
 const vehicleId = ref('')
 const fromVehicle = ref(false)
 const vehicleKeyword = ref('')
@@ -148,7 +143,15 @@ const adminMode = computed(() => getCurrentUser()?.role === 'admin')
 const pageTitle = computed(() => vehicleId.value ? '当前车辆消息' : '消息中心')
 const { viewport, isSplitView } = useViewport()
 const wideWeb = computed(() => viewport.isH5 && isSplitView.value)
-let requestVersion = 0
+const {
+  messages, loading, loadingMore, failed, nextCursor, markingAllRead,
+  loadMessages, reloadFilteredMessages, ensureRead, markAllRead
+} = useMessageList(() => ({
+  vehicleId: vehicleId.value,
+  type: activeType.value,
+  vehicleQuery: appliedKeyword.value,
+  limit: PAGE_SIZE
+}))
 
 onLoad((options = {}) => {
   vehicleId.value = options.vehicleId || options.id || ''
@@ -158,39 +161,6 @@ onShow(() => {
   // 从消息处理页返回时保留已经加载的历史记录。
   if (!loading.value && messages.value.length <= PAGE_SIZE) loadMessages()
 })
-
-async function loadMessages(append = false) {
-  if (append && (loading.value || !nextCursor.value)) return
-  const version = ++requestVersion
-  loading.value = true
-  loadingMore.value = append
-  failed.value = false
-  try {
-    const page = await fetchMessagePage({
-      vehicleId: vehicleId.value,
-      type: activeType.value,
-      vehicleQuery: appliedKeyword.value,
-      before: append ? nextCursor.value : '',
-      limit: PAGE_SIZE
-    })
-    if (version !== requestVersion) return
-    messages.value = append ? messages.value.concat(page.items) : page.items
-    nextCursor.value = page.nextCursor
-  } catch {
-    if (version === requestVersion) failed.value = true
-  } finally {
-    if (version === requestVersion) {
-      loading.value = false
-      loadingMore.value = false
-    }
-  }
-}
-
-function reloadFilteredMessages() {
-  messages.value = []
-  nextCursor.value = ''
-  loadMessages()
-}
 
 function selectType(type) {
   if (type === activeType.value) return
@@ -211,20 +181,11 @@ function clearVehicleScope() {
 
 async function handleMarkAllRead() {
   if (loading.value || markingAllRead.value) return
-  markingAllRead.value = true
-  const version = requestVersion
   try {
-    const { updatedCount } = await markAllMessagesRead()
-    if (version === requestVersion) {
-      for (const item of messages.value) item.read = true
-    } else {
-      await loadMessages()
-    }
+    const updatedCount = await markAllRead()
     uni.showToast({ title: updatedCount ? '全部消息已读' : '暂无未读消息', icon: 'none' })
   } catch (error) {
     uni.showToast({ title: error.message || '标为全部已读失败', icon: 'none' })
-  } finally {
-    markingAllRead.value = false
   }
 }
 
@@ -277,17 +238,6 @@ function openAutomaticMessage(item) {
   }
   if (['task_started', 'task_completed', 'task_failed'].includes(item.eventType)) {
     uni.navigateTo({ url: `${getUxRoute('picker_robot_real_time_status')}${vehicleQuery}` })
-  }
-}
-
-async function ensureRead(item) {
-  if (item.read) return true
-  try {
-    await markMessageRead(item.id)
-    item.read = true
-    return true
-  } catch {
-    return false
   }
 }
 
@@ -353,14 +303,6 @@ function messageIcon(item) {
   if (item.level === 'danger') return 'alert'
   if (item.level === 'warn') return 'wallet'
   return 'check'
-}
-
-function formatTime(value) {
-  if (!value) return '-'
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return value
-  const pad = (num) => String(num).padStart(2, '0')
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
 }
 </script>
 

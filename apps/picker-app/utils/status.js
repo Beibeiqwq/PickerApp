@@ -47,6 +47,11 @@ export function getLevelMeta(level) {
   return LEVEL_META[level] || LEVEL_META.UNKNOWN
 }
 
+export function getVehicleLevelText(level) {
+  const { text, order } = getLevelMeta(String(level || '').toUpperCase())
+  return order ? text : '等待数据'
+}
+
 export function formatStatusName(value) {
   const name = String(value || '').trim()
   if (!name) return '-'
