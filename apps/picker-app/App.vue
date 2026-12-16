@@ -1,8 +1,6 @@
 <script>
 import { initViewportListener, refreshViewport } from './stores/viewport'
-// #ifdef H5
-import { startWebNotifications, stopWebNotifications } from './services/webNotifications'
-// #endif
+import { startMessageNotifications, stopMessageNotifications } from './services/messageNotifications'
 
 // #ifdef APP-PLUS
 import { applyScreenOrientationPolicy } from './utils/device'
@@ -19,14 +17,10 @@ export default {
   },
   onShow() {
     refreshViewport()
-    // #ifdef H5
-    startWebNotifications()
-    // #endif
+    startMessageNotifications()
   },
   onHide() {
-    // #ifdef H5
-    stopWebNotifications()
-    // #endif
+    stopMessageNotifications()
   }
 }
 </script>

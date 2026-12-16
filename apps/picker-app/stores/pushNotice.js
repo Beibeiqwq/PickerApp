@@ -1,16 +1,27 @@
 import { shallowRef } from 'vue'
-import { getToken } from './session'
 
 export const pushNotice = shallowRef(null)
+const shownMessageIds = new Set()
 let dismissTimer = null
 
 export function dismissPushNotice() {
   clearTimeout(dismissTimer)
+  dismissTimer = null
   pushNotice.value = null
 }
 
-export function showPushNotice(message) {
+export function resetPushNotices() {
   dismissPushNotice()
-  pushNotice.value = { ...message, token: getToken() }
-  dismissTimer = setTimeout(dismissPushNotice, 4000)
+  shownMessageIds.clear()
+}
+
+export function showPushNotice(message) {
+  const id = String(message.id ?? '')
+  if (id) {
+    if (shownMessageIds.has(id)) return
+    shownMessageIds.add(id)
+  }
+  clearTimeout(dismissTimer)
+  pushNotice.value = message
+  dismissTimer = setTimeout(dismissPushNotice, 3000)
 }

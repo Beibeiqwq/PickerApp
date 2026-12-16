@@ -1,9 +1,12 @@
+import { ref } from 'vue'
+
 // #ifdef APP-HARMONY
 import { hasHarmonyPrivacyConsent } from './harmonyPrivacy'
 // #endif
 
 const TOKEN_KEY = 'picker_token'
 const USER_KEY = 'picker_user'
+export const sessionRevision = ref(0)
 
 export function getToken() {
   // #ifdef APP-HARMONY
@@ -22,6 +25,7 @@ export function getCurrentUser() {
 export function setSession(token, user) {
   uni.setStorageSync(TOKEN_KEY, token)
   uni.setStorageSync(USER_KEY, user)
+  sessionRevision.value += 1
 }
 
 export function updateCurrentUser(patch) {
@@ -37,6 +41,7 @@ export function updateCurrentUser(patch) {
 export function clearSession() {
   uni.removeStorageSync(TOKEN_KEY)
   uni.removeStorageSync(USER_KEY)
+  sessionRevision.value += 1
 }
 
 export function isAdmin(user = getCurrentUser()) {

@@ -120,6 +120,7 @@ const navHeight = computed(() => menuRect.value?.height
 const headerHeight = computed(() => props.showHeader ? statusHeight.value + navHeight.value : 0)
 const workspaceStyle = computed(() => ({
   '--ux-safe-top': statusHeight.value + 'px',
+  '--ux-push-top': (menuRect.value?.height ? statusHeight.value + navHeight.value : statusHeight.value) + 'px',
   '--ux-safe-bottom': viewport.safeAreaBottom + 'px',
   '--ux-safe-left': viewport.safeAreaLeft + 'px',
   '--ux-safe-right': viewport.safeAreaRight + 'px',

@@ -2,7 +2,7 @@ import { PLATFORM } from '../config/platform'
 // #ifdef APP-PLUS
 import { getRuntimePlatformInfo } from '../config/platform'
 import { getToken } from '../stores/session'
-import { showPushNotice } from '../stores/pushNotice'
+import { showForegroundPushNotice } from './messageNotifications'
 import { isPushForCurrentUser, navigateByPushPayload, parsePushPayload } from '../utils/navigation'
 import { checkSystemNotificationPermission, openSystemNotificationSettings, requestAndroidNotificationPermission } from '../utils/device'
 // #endif
@@ -214,7 +214,8 @@ function initAppPushListener() {
     if (type === 'click') {
       navigateByPushPayload(payload)
     } else if (type === 'receive' && getToken() && isPushForCurrentUser(payload)) {
-      showPushNotice({
+      showForegroundPushNotice({
+        id: payload.messageId,
         title: message?.title || payload?.title || '智捡管家',
         content: message?.content || payload?.content || '',
         payload
