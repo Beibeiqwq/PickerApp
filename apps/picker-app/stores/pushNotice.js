@@ -23,5 +23,5 @@ export function showPushNotice(message) {
   }
   clearTimeout(dismissTimer)
   pushNotice.value = message
-  dismissTimer = setTimeout(dismissPushNotice, 3000)
+  dismissTimer = setTimeout(dismissPushNotice, 5000)
 }

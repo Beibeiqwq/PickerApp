@@ -6,7 +6,7 @@
       </view>
       <view class="ux-push-copy">
         <text class="ux-push-title">{{ notice.title }}</text>
-        <text v-if="notice.content" class="ux-push-text">{{ notice.content }}</text>
+        <text v-if="content" class="ux-push-text">{{ content }}</text>
       </view>
     </button>
     <button class="ux-push-close" aria-label="关闭通知" @click="dismissPushNotice">
@@ -16,9 +16,19 @@
 </template>
 
 <script setup>
+import { computed } from 'vue'
 import { dismissPushNotice, pushNotice as notice } from '../../stores/pushNotice'
 import { navigateByPushPayload } from '../../utils/navigation'
+import { formatFaultPreview, formatStatusMessage } from '../../utils/status'
 import UxIcon from './UxIcon.vue'
+
+const content = computed(() => {
+  const { content, payload } = notice.value || {}
+  if ((payload?.type || payload?.messageType) !== 'vehicle_alert') return content
+
+  const preview = formatStatusMessage(formatFaultPreview(content))
+  return /[\u3400-\u9fff]/.test(preview) ? preview : '请查看故障详情'
+})
 
 function openNotice() {
   if (!notice.value) return
