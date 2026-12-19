@@ -70,6 +70,28 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\deploy-pickerapp
 
 发布后打开 [PickerApp H5](https://applet.alzg.cn/)，用现有账号确认车辆列表能读取真实数据。打开正在上报的车辆，在浏览器开发者工具 **网络 → WS** 中确认握手返回 `101 Switching Protocols`，并在 **消息** 页确认收到车辆状态。HTTPS 证书沿用现网 Certbot 的手动 DNS 验证流程续期。
 
+### 2.2 Picker Studio 应用层 WebSocket 中继
+
+Studio Relay 让车端主动连接 PickerApp 的 WSS 接口，云服务器不需要为车辆开放入站端口。服务端配置示例见 `server/.env.example`。`STUDIO_UPSTREAMS` 中的 `mode: "relay"` 使用应用层中继，`mode: "ssh"` 继续使用原有 SSH 上游。
+
+relay 上游中的 `tokenFile` 仍然是车端 Studio 服务使用的 `studio_remote_token`。车端 WSS 使用的 `studio_relay_token` 由管理员接口写入数据库哈希，两者用途不同。
+
+管理员在车辆设置中录入或替换中继令牌。服务端只保存 scrypt 哈希，接口和日志不会返回令牌明文。禁用或轮换令牌会立即关闭当前车端连接。
+
+车端连接请求使用以下头部，不要把令牌放在 URL 中。
+
+```text
+GET /api/studio-relay/connect
+Authorization: Bearer <studio_relay_token>
+X-Picker-Vehicle-Id: <vehicle_uuid>
+X-Picker-Relay-Version: 1
+Upgrade: websocket
+```
+
+中继二进制帧为 6 字节头部加 payload。头部依次是协议版本、帧类型和大端 uint32 stream id。帧类型 `1 OPEN`、`2 OPEN_OK`、`3 DATA`、`4 FIN`、`5 RST`、`6 PING`。云端只发送 OPEN，OPEN 不携带目标地址，车端收到后固定连接 `127.0.0.1:18082`。DATA payload 是原始 TCP 字节，车端和云端需要支持拆分、半关闭和背压。
+
+当前 PM2 发布脚本以单个 Node 进程启动 PickerApp。Relay Manager 和 Studio 网关因此位于同一进程，车辆的车端连接与 Studio 逻辑流不会跨进程失效。若部署方式改成多进程，需要把 Relay Manager 迁移到独立 relay 服务或共享消息总线后再启用集群模式。
+
 ## 3. 核心运行流程
 
 | 步骤 | 流程 | 涉及文件 |
@@ -187,8 +209,12 @@ sequenceDiagram
 | PUT | `/api/admin/vehicles/:vehicleId` | 管理员 | 更新车辆名称、备注或状态。 |
 | DELETE | `/api/admin/vehicles/:vehicleId` | 管理员 | 删除车辆及级联状态/密钥/绑定数据。 |
 | POST | `/api/admin/vehicles/:vehicleId/auth-key` | 管理员 | 设置车辆上报密钥。 |
+| GET | `/api/admin/vehicles/:vehicleId/studio-relay` | 管理员 | 查询中继配置和在线状态，不返回令牌。 |
+| POST | `/api/admin/vehicles/:vehicleId/studio-relay` | 管理员 | 设置或轮换 Studio Relay 令牌。 |
+| POST | `/api/admin/vehicles/:vehicleId/studio-relay/disable` | 管理员 | 禁用 Studio Relay 并断开车端连接。 |
 | POST | `/api/admin/vehicles/:vehicleId/billing` | 管理员 | 设置车辆计费规则。 |
 | WS | `/ws/vehicles/:vehicleId/status?token=<JWT>` | 有车辆权限 | 订阅车辆实时状态。 |
+| WS | `/api/studio-relay/connect` | 车端中继令牌 | 车端主动建立 Studio Relay 连接。 |
 
 ## 8. 数据库表
 
@@ -201,6 +227,7 @@ sequenceDiagram
 | `vehicle_status_latest` | 每辆车最新状态 JSON。 | 车辆详情、车辆列表读取。 |
 | `vehicle_status_logs` | 状态上报历史日志。 | 记录每次上报。 |
 | `vehicle_auth_keys` | 车辆上报密钥哈希。 | `statusReport` 校验。 |
+| `vehicle_studio_relay_credentials` | 车辆 Studio Relay 令牌哈希和启停状态。 | `studioRelay` 连接鉴权。 |
 | `vehicle_billing_settings` | 车辆计费模式和金额。 | 车辆列表、管理员车辆管理。 |
 | `account_transactions` | 用户余额变化记录。 | 个人中心交易记录。 |
 | `user_push_devices` | App 设备 CID、平台和绑定状态。 | `users`、App 推送任务。 |

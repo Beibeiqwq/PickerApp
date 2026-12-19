@@ -115,6 +115,15 @@ CREATE TABLE IF NOT EXISTS vehicle_auth_keys (
   CONSTRAINT fk_vehicle_auth_vehicle FOREIGN KEY (vehicle_id) REFERENCES vehicles(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+CREATE TABLE IF NOT EXISTS vehicle_studio_relay_credentials (
+  vehicle_id CHAR(36) PRIMARY KEY,
+  token_hash VARCHAR(255) NOT NULL,
+  status ENUM('active', 'disabled') NOT NULL DEFAULT 'active',
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT fk_vehicle_studio_relay_vehicle FOREIGN KEY (vehicle_id) REFERENCES vehicles(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 CREATE TABLE IF NOT EXISTS vehicle_billing_settings (
   vehicle_id CHAR(36) PRIMARY KEY,
   mode ENUM('day', 'month') NOT NULL DEFAULT 'day',

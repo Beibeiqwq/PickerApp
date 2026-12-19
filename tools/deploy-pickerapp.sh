@@ -39,13 +39,19 @@ tar -xzf "$stage_dir/picker-server.tar.gz" -C "$stage_dir" uploads/uxbox/images
 tar -xzf "$stage_dir/picker-h5.tar.gz" -C "$release_dir/web"
 test -s "$release_dir/web/index.html" || fail 'The H5 index.html is missing or empty.'
 
+if [[ -f "$stage_dir/picker-studio.nginx.conf" && -f /etc/nginx/snippets/picker-studio-pilot.conf ]]; then
+  sudo install -m 644 "$stage_dir/picker-studio.nginx.conf" /etc/nginx/snippets/picker-studio-pilot.conf
+  sudo nginx -t
+  sudo systemctl reload nginx
+fi
+
 install -m 600 "$previous_dir/.env" "$server_dir/.env"
 sed -i -E '/^[[:space:]]*(export[[:space:]]+)?WEB_DIST_DIR[[:space:]]*=/d' "$server_dir/.env"
 printf '\nWEB_DIST_DIR="%s"\n' "$release_dir/web" >> "$server_dir/.env"
 mkdir "$server_dir/studio-web"
 tar -xzf "$stage_dir/picker-studio-web.tar.gz" -C "$server_dir/studio-web"
 if [[ -f "$stage_dir/studio.env" ]]; then
-  sed -i -E '/^[[:space:]]*(export[[:space:]]+)?STUDIO_(PUBLIC_ORIGIN|APP_ORIGIN|GATEWAY_PORT|UPSTREAMS)[[:space:]]*=/d' "$server_dir/.env"
+  sed -i -E '/^[[:space:]]*(export[[:space:]]+)?STUDIO_(PUBLIC_ORIGIN|APP_ORIGIN|GATEWAY_PORT|UPSTREAMS|RELAY_ENABLED|RELAY_PATH|RELAY_PROTOCOL_VERSION|RELAY_MAX_STREAMS_PER_VEHICLE|RELAY_MAX_FRAME_BYTES|RELAY_IDLE_TIMEOUT_SECONDS)[[:space:]]*=/d' "$server_dir/.env"
   cat "$stage_dir/studio.env" >> "$server_dir/.env"
 fi
 
@@ -144,6 +150,7 @@ trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
 npm run migrate-vehicle-binding
+npm run migrate-studio-relay
 start_app "$server_dir"
 check_health "$local_url"
 check_ready "$local_url"

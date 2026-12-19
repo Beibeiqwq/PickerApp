@@ -13,6 +13,7 @@
     "migrate-wechat-push": "node scripts/migrateWechatPush.js",
     "migrate-customer-features": "node scripts/migrateCustomerFeatures.js",
     "migrate-vehicle-binding": "node scripts/migrateVehicleBinding.js",
+    "migrate-studio-relay": "node scripts/migrateStudioRelay.js",
     "test": "node --test"
   },
   "dependencies": {

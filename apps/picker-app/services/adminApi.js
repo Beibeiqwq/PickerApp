@@ -182,6 +182,28 @@ export async function setVehicleAuthKey(vehicleId, secret) {
   })
 }
 
+export function fetchVehicleStudioRelay(vehicleId) {
+  return request({
+    url: `/api/admin/vehicles/${encodeURIComponent(vehicleId)}/studio-relay`,
+    method: 'GET'
+  })
+}
+
+export function setVehicleStudioRelay(vehicleId, token) {
+  return request({
+    url: `/api/admin/vehicles/${encodeURIComponent(vehicleId)}/studio-relay`,
+    method: 'POST',
+    data: { token }
+  })
+}
+
+export function disableVehicleStudioRelay(vehicleId) {
+  return request({
+    url: `/api/admin/vehicles/${encodeURIComponent(vehicleId)}/studio-relay/disable`,
+    method: 'POST'
+  })
+}
+
 export async function setVehicleBilling(vehicleId, payload) {
   return request({
     url: `/api/admin/vehicles/${vehicleId}/billing`,

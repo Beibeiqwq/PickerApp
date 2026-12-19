@@ -79,6 +79,28 @@
             </view>
           </view>
 
+          <view class="section-card">
+            <view class="section-heading">
+              <UxIcon name="activity" :size="34" />
+              <text class="section-title">Studio Relay 中继</text>
+              <text class="status-chip" :class="relayStatus.enabled ? 'active' : 'disabled'">
+                {{ relayStatus.online ? '在线' : relayStatus.enabled ? '已启用' : '未启用' }}
+              </text>
+            </view>
+            <view class="section-body">
+              <text class="row-note">车端使用主动 WSS 连接。已保存令牌只显示配置状态，轮换后旧连接会立即断开。</text>
+              <input v-model="relayToken" class="form-input" password placeholder="输入新的中继令牌（至少 8 个字符）" aria-label="新的 Studio Relay 令牌" />
+            </view>
+            <view class="section-actions">
+              <button class="settings-button secondary-button" :loading="savingRelay" :disabled="savingRelay" @click="saveRelay">
+                {{ relayStatus.configured ? '替换中继令牌' : '设置中继令牌' }}
+              </button>
+              <button v-if="relayStatus.enabled" class="settings-button settings-danger" :loading="savingRelay" :disabled="savingRelay" @click="disableRelay">
+                禁用中继
+              </button>
+            </view>
+          </view>
+
           <view class="section-card billing-settings">
             <view class="section-heading">
               <UxIcon name="calendar" :size="34" />
@@ -144,7 +166,7 @@ import { onLoad } from '@dcloudio/uni-app'
 import UxShell from '../../components/uxbox/UxShell.vue'
 import UxIcon from '../../components/uxbox/UxIcon.vue'
 import VehicleId from '../../components/uxbox/VehicleId.vue'
-import { deleteVehicle, fetchAdminVehicles, issueVehicleBindingCode, setVehicleAuthKey, setVehicleBilling, setVehicleDeposit, updateVehicle } from '../../services/adminApi'
+import { deleteVehicle, disableVehicleStudioRelay, fetchAdminVehicles, fetchVehicleStudioRelay, issueVehicleBindingCode, setVehicleAuthKey, setVehicleBilling, setVehicleDeposit, setVehicleStudioRelay, updateVehicle } from '../../services/adminApi'
 
 const vehicleId = ref('')
 const vehicle = ref(null)
@@ -153,9 +175,12 @@ const savingBase = ref(false)
 const savingBilling = ref(false)
 const savingDeposit = ref(false)
 const savingKey = ref(false)
+const savingRelay = ref(false)
 const issuingCode = ref(false)
 const deleting = ref(false)
 const secret = ref('')
+const relayToken = ref('')
+const relayStatus = ref({ configured: false, enabled: false, online: false })
 const form = reactive({ name: '', remark: '', status: 'active' })
 const billing = reactive({ amountYuan: '0.00', enabled: true })
 const deposit = reactive({ amountYuan: '0.00', remark: '' })
@@ -177,6 +202,7 @@ async function loadVehicle() {
     billing.enabled = item.billing_enabled === undefined || item.billing_enabled === null || Number(item.billing_enabled) === 1
     deposit.amountYuan = centsToYuan(item.deposit_amount_cents)
     deposit.remark = item.deposit_remark || ''
+    relayStatus.value = await fetchVehicleStudioRelay(vehicleId.value)
   } catch (error) { uni.showToast({ title: error.message || '加载失败', icon: 'none' }) } finally { loading.value = false }
 }
 
@@ -184,6 +210,30 @@ async function saveBase() { await runSave('基础信息已保存', setSaving('ba
 async function saveBilling() { const amountCents = yuanToCents(billing.amountYuan); if (amountCents < 0) return toast('扣费金额不合法'); await runSave('扣费设置已保存', setSaving('billing'), () => setVehicleBilling(vehicleId.value, { amountCents, enabled: billing.enabled })) }
 async function saveDeposit() { const amountCents = yuanToCents(deposit.amountYuan); if (amountCents < 0) return toast('押金金额不合法'); await runSave('押金设置已保存', setSaving('deposit'), () => setVehicleDeposit(vehicleId.value, { amountCents, remark: deposit.remark })) }
 async function saveKey() { if (!secret.value) return toast('请输入新的上报密钥'); await runSave('上报密钥已更新', setSaving('key'), () => setVehicleAuthKey(vehicleId.value, secret.value), () => { secret.value = '' }) }
+async function saveRelay() {
+  if (relayToken.value.length < 8) return toast('中继令牌至少需要 8 个字符')
+  await runSave('Studio Relay 令牌已保存', (value) => { savingRelay.value = value }, () => setVehicleStudioRelay(vehicleId.value, relayToken.value), () => { relayToken.value = '' })
+}
+function disableRelay() {
+  uni.showModal({
+    title: '禁用 Studio Relay',
+    content: '禁用后车端中继连接会立即断开。',
+    confirmText: '禁用',
+    success: async ({ confirm }) => {
+      if (!confirm) return
+      savingRelay.value = true
+      try {
+        await disableVehicleStudioRelay(vehicleId.value)
+        await loadVehicle()
+        toast('Studio Relay 已禁用', 'success')
+      } catch (error) {
+        toast(error.message || '禁用失败')
+      } finally {
+        savingRelay.value = false
+      }
+    }
+  })
+}
 
 function confirmIssueBindingCode() {
   if (issuingCode.value) return
