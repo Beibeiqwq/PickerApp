@@ -11,7 +11,7 @@ namespace
 
 std::filesystem::path staticTfPath()
 {
-  return ProjectPaths::configRoot() / "picker_launch/static_tf.yaml";
+  return ProjectPaths::configRoot() / "launch/static_tf.yaml";
 }
 
 Json runtimeEntry(const StaticTfEntry & configured, const std::string & child_frame,

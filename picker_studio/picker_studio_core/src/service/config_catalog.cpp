@@ -76,22 +76,22 @@ ConfigEntryKind determineKind(const fs::path & path)
 
 std::string determineGroup(const std::string & relative_path)
 {
-  if (startsWith(relative_path, "nav2_param/")) {
+  if (startsWith(relative_path, "navigation/nav2/") || startsWith(relative_path, "localization/")) {
     return "导航与定位";
   }
-  if (startsWith(relative_path, "route_planner/")) {
+  if (startsWith(relative_path, "route_planning/")) {
     return "路网与规划";
   }
-  if (startsWith(relative_path, "driver_param/") || startsWith(relative_path, "camera/")) {
+  if (startsWith(relative_path, "vehicle/driver/") || startsWith(relative_path, "camera/")) {
     return "车体与传感器";
   }
-  if (startsWith(relative_path, "bt_main/")) {
+  if (startsWith(relative_path, "behavior_tree/picker_bt_main/")) {
     return "任务配置";
   }
   if (startsWith(relative_path, "launch/")) {
     return "启动配置";
   }
-  if (startsWith(relative_path, "picker_recovery_pose/")) {
+  if (startsWith(relative_path, "recovery/")) {
     return "恢复定位";
   }
   return "系统配置";

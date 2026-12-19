@@ -31,7 +31,7 @@ bool parseInteger(const std::string & value, long long & output);
 bool parseDouble(const std::string & value, double & output);
 bool parseConfigFile(
   const std::filesystem::path & path,
-  const std::filesystem::path & workspace_root,
+  const std::filesystem::path & config_root,
   ParsedFile & document,
   std::string & error);
 std::string serializeValue(const SettingDefinition & setting, char quote);

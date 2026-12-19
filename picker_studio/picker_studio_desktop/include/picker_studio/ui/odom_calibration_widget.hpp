@@ -19,7 +19,12 @@
 #include <rcl_interfaces/srv/get_parameters.hpp>
 #include <sensor_msgs/msg/laser_scan.hpp>
 #include <slam_toolbox/srv/pause.hpp>
+#if __has_include(<slam_toolbox/srv/clear_map.hpp>)
 #include <slam_toolbox/srv/clear_map.hpp>
+#define PICKER_STUDIO_HAS_CLEAR_MAP 1
+#else
+#define PICKER_STUDIO_HAS_CLEAR_MAP 0
+#endif
 #include <picker_interfaces/msg/drive_wheel_feedback.hpp>
 #include <tf2_ros/buffer.h>
 #include <tf2_ros/transform_listener.h>
@@ -108,7 +113,9 @@ private:
   rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr odom_sub_;
   rclcpp::Subscription<picker_interfaces::msg::DriveWheelFeedback>::SharedPtr wheel_feedback_sub_;
   rclcpp::Client<slam_toolbox::srv::Pause>::SharedPtr pause_mapping_client_;
+#if PICKER_STUDIO_HAS_CLEAR_MAP
   rclcpp::Client<slam_toolbox::srv::ClearMap>::SharedPtr clear_map_client_;
+#endif
   rclcpp::Client<rcl_interfaces::srv::GetParameters>::SharedPtr get_mapping_state_client_;
 
   mutable std::mutex data_mutex_;

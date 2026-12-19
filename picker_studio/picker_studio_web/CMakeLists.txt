@@ -51,6 +51,7 @@ add_executable(picker_web_console_node
   src/web/picker_web_console_maps.cpp
   src/web/picker_web_console_route_graph.cpp
   src/web/picker_web_console_tasks.cpp
+  src/web/navigation_launch.cpp
   src/web/picker_web_console_static_tf.cpp
   src/web/picker_web_console_mapping_params.cpp
   src/web/mapping_params_config.cpp
@@ -98,6 +99,14 @@ if(BUILD_TESTING)
   )
   if(TARGET test_web_command_router)
     target_include_directories(test_web_command_router PRIVATE include)
+  endif()
+
+  ament_add_gtest(test_navigation_launch
+    test/test_navigation_launch.cpp
+    src/web/navigation_launch.cpp
+  )
+  if(TARGET test_navigation_launch)
+    target_include_directories(test_navigation_launch PRIVATE src/web)
   endif()
 
   ament_add_gtest(test_ros_log_buffer

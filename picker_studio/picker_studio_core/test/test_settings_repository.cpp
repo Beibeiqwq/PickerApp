@@ -56,8 +56,8 @@ SettingDefinition * findSetting(
 TEST(SettingsRepository, PreservesFormattingAndRestoresBackup)
 {
   const fs::path workspace = tempWorkspace();
-  const fs::path pconfig = workspace / "config/pconfig.cfg";
-  const fs::path nav2 = workspace / "config/nav2_param/nav2_params.yaml";
+  const fs::path pconfig = workspace / "config/vehicle/driver/pconfig.cfg";
+  const fs::path nav2 = workspace / "config/navigation/nav2/nav2_params.yaml";
   const fs::path gateway = workspace / "config/picker_studio/picker_safety_params.yaml";
 
   const std::string pconfig_content =
@@ -90,11 +90,11 @@ TEST(SettingsRepository, PreservesFormattingAndRestoresBackup)
   auto settings = repository.scan(error);
   ASSERT_TRUE(error.empty()) << error;
 
-  auto * car_length = findSetting(settings, "config/pconfig.cfg", "Car.car_length");
-  auto * custom = findSetting(settings, "config/pconfig.cfg", "Car.custom_new_value");
-  auto * disabled = findSetting(settings, "config/pconfig.cfg", "Car.disabled_gain");
+  auto * car_length = findSetting(settings, "config/vehicle/driver/pconfig.cfg", "Car.car_length");
+  auto * custom = findSetting(settings, "config/vehicle/driver/pconfig.cfg", "Car.custom_new_value");
+  auto * disabled = findSetting(settings, "config/vehicle/driver/pconfig.cfg", "Car.disabled_gain");
   auto * speed = findSetting(
-    settings, "config/nav2_param/nav2_params.yaml",
+    settings, "config/navigation/nav2/nav2_params.yaml",
     "controller_server.ros__parameters.FollowPath.forward_speed");
   auto * secret = findSetting(
     settings, "config/picker_studio/picker_safety_params.yaml",
@@ -118,7 +118,7 @@ TEST(SettingsRepository, PreservesFormattingAndRestoresBackup)
   EXPECT_TRUE(custom->advanced);
   EXPECT_FALSE(car_length->advanced);
   auto * debug_values = findSetting(
-    settings, "config/nav2_param/nav2_params.yaml",
+    settings, "config/navigation/nav2/nav2_params.yaml",
     "controller_server.ros__parameters.FollowPath.debug_values");
   ASSERT_NE(debug_values, nullptr);
   EXPECT_TRUE(debug_values->commented_out);

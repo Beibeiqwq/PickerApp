@@ -182,13 +182,14 @@ SettingValueType inferType(const std::string & key, const std::string & value)
 std::string inferGroup(const std::string & relative, const std::string & key_path)
 {
   const std::string text = toLower(relative + "." + key_path);
-  if (contains(text, "picker_launch") || contains(text, "picker_status_gateway")) {
+  if (contains(text, "config/launch/") || contains(text, "picker_status_gateway")) {
     return "启动与上报";
   }
   if (contains(text, "picker_safety")) {
     return "安全监控";
   }
-  if (contains(text, "nav2_") || contains(text, "route_planner") ||
+  if (contains(text, "config/navigation/") || contains(text, "config/localization/") ||
+    contains(text, "config/route_planning/") ||
     contains(text, "ekf") || contains(text, "mapper") || contains(text, "slam"))
   {
     return "导航定位";
@@ -274,14 +275,14 @@ bool inferAdvanced(const std::string & relative_path, const std::string & key_pa
   const std::string key = toLower(key_path);
   if (contains(relative, "picker_studio/picker_safety_params.yaml") ||
     contains(relative, "status_gateway") ||
-    contains(relative, "driver_param/"))
+    contains(relative, "vehicle/driver/parameters/"))
   {
     return false;
   }
-  if (endsWith(relative, "config/pconfig_private.cfg")) {
+  if (endsWith(relative, "vehicle/driver/pconfig_private.cfg")) {
     return !(key.rfind("car.", 0U) == 0U || key.rfind("arm.", 0U) == 0U);
   }
-  if (endsWith(relative, "config/pconfig.cfg")) {
+  if (endsWith(relative, "vehicle/driver/pconfig.cfg")) {
     if (key.rfind("odom_node_conf.", 0U) == 0U ||
       key.rfind("ctrl_trans_node_conf.", 0U) == 0U)
     {
@@ -306,11 +307,11 @@ bool inferAdvanced(const std::string & relative_path, const std::string & key_pa
     "collision_stop_enabled", "collision_check_distance_forward",
     "collision_check_distance_reverse", "min_turning_radius", "roadnet_file",
   };
-  if (contains(relative, "nav2_param/nav2_params.yaml")) {
+  if (contains(relative, "navigation/nav2/nav2_params.yaml")) {
     return std::none_of(common_navigation_keys.begin(), common_navigation_keys.end(),
       [&key](const auto & item) {return endsWith(key, "." + item) || key == item;});
   }
-  if (contains(relative, "picker_launch/")) return false;
+  if (contains(relative, "launch/")) return false;
   return true;
 }
 
@@ -406,7 +407,7 @@ void applyMetadata(SettingDefinition & setting)
     setting.apply_mode = SettingApplyMode::RestartStack;
     return;
   }
-  if (contains(relative, "picker_launch/")) {
+  if (contains(relative, "launch/")) {
     setting.apply_mode = SettingApplyMode::RestartStack;
     return;
   }
@@ -430,7 +431,7 @@ void applyMetadata(SettingDefinition & setting)
     }
   }
 
-  setting.apply_mode = contains(relative, "driver_param/") ?
+  setting.apply_mode = contains(relative, "vehicle/driver/parameters/") ?
     SettingApplyMode::RestartNode : SettingApplyMode::FileOnly;
 }
 
@@ -627,16 +628,17 @@ bool parseYamlFile(
 
 bool parseConfigFile(
   const fs::path & path,
-  const fs::path & workspace_root,
+  const fs::path & config_root,
   ParsedFile & document,
   std::string & error)
 {
   std::error_code ec;
-  const std::string relative = fs::relative(path, workspace_root, ec).generic_string();
-  if (ec) {
+  const auto config_relative = fs::relative(path, config_root, ec);
+  if (ec || config_relative.empty() || *config_relative.begin() == "..") {
     error = "无法计算配置相对路径: " + path.string();
     return false;
   }
+  const std::string relative = (fs::path("config") / config_relative).generic_string();
   document.settings.clear();
   if (toLower(path.extension().string()) == ".cfg") {
     return parseIniFile(path, relative, document, error);

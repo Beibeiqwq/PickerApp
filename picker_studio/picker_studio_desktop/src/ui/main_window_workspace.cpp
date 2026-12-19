@@ -61,10 +61,10 @@ PickerCarRoadnetLaunchConfig defaultLaunchConfig()
   PickerCarRoadnetLaunchConfig config;
   const auto config_root = ProjectPaths::configRoot();
   config.config_dir = config_root.string();
-  config.map_file = (config_root / "nav2_param/map/test1.yaml").string();
+  config.map_file = ProjectPaths::defaultMapFile().string();
   config.nav2_params_file = ProjectPaths::nav2ParamsFile().string();
   config.slam_params_file =
-    (config_root / "nav2_param/mapper_params_localization.yaml").string();
+    (config_root / "localization/mapper_params_localization.yaml").string();
   config.roadnet_file = ProjectPaths::roadnetFile().string();
   return config;
 }

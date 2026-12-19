@@ -93,6 +93,10 @@ void OdomCalibrationWidget::buildUi()
   clear_map_button_ = new QPushButton("清除当前地图", mapping_group);
   pause_mapping_button_->setEnabled(false);
   start_mapping_button_->setEnabled(false);
+  clear_map_button_->setEnabled(false);
+#if !PICKER_STUDIO_HAS_CLEAR_MAP
+  clear_map_button_->setToolTip("本机 slam_toolbox 未提供 ClearMap 服务接口");
+#endif
   mapping_layout->addWidget(mapping_state_label_, 0, 0, 1, 2);
   mapping_layout->addWidget(pause_mapping_button_, 1, 0);
   mapping_layout->addWidget(start_mapping_button_, 1, 1);
@@ -159,7 +163,7 @@ void OdomCalibrationWidget::setupRos()
   map_frame_ = node_->declare_parameter<std::string>("map_frame", "map");
   base_frame_ = node_->declare_parameter<std::string>("base_frame", "base_link");
   config_file_ = node_->declare_parameter<std::string>(
-    "config_file", ProjectPaths::configRoot().append("pconfig.cfg").string());
+    "config_file", (ProjectPaths::configRoot() / "vehicle/driver/pconfig.cfg").string());
   search_range_m_ = clampFinite(node_->declare_parameter<double>("search_range_m", 0.5), 0.05, 2.0);
   score_threshold_ = clampFinite(node_->declare_parameter<double>("score_threshold", 0.25), 0.05, 1.0);
   max_scan_points_ = static_cast<int>(std::clamp(
@@ -168,10 +172,12 @@ void OdomCalibrationWidget::setupRos()
     "pause_mapping_service", "/slam_toolbox/pause_new_measurements");
   const auto parameter_service = node_->declare_parameter<std::string>(
     "mapping_parameter_service", "/slam_toolbox/get_parameters");
+  pause_mapping_client_ = node_->create_client<slam_toolbox::srv::Pause>(pause_service);
+#if PICKER_STUDIO_HAS_CLEAR_MAP
   const auto clear_map_service = node_->declare_parameter<std::string>(
     "clear_map_service", "/slam_toolbox/clear_map");
-  pause_mapping_client_ = node_->create_client<slam_toolbox::srv::Pause>(pause_service);
   clear_map_client_ = node_->create_client<slam_toolbox::srv::ClearMap>(clear_map_service);
+#endif
   get_mapping_state_client_ =
     node_->create_client<rcl_interfaces::srv::GetParameters>(parameter_service);
 
@@ -312,7 +318,9 @@ void OdomCalibrationWidget::refreshMappingState(const std::optional<bool> reques
   }
   auto request = std::make_shared<rcl_interfaces::srv::GetParameters::Request>();
   request->names.push_back("paused_new_measurements");
+#if PICKER_STUDIO_HAS_CLEAR_MAP
   request->names.push_back("clear_map_supported");
+#endif
   mapping_query_pending_ = true;
   if (requested_pause.has_value()) {
     setMappingControlsEnabled(false);
@@ -350,12 +358,14 @@ void OdomCalibrationWidget::refreshMappingState(const std::optional<bool> reques
           }
           mapping_state_label_->setText(paused ? "建图状态: 已暂停" : "建图状态: 正在建图");
           setMappingControlsEnabled(true);
+#if PICKER_STUDIO_HAS_CLEAR_MAP
           clear_map_button_->setToolTip(clear_supported ? "清除在线建图地图" :
             "当前节点不支持清图，请使用在线异步建图模式");
           if (!clear_supported) {
             mapping_state_label_->setText(paused ?
               "SLAM 已暂停；当前节点不支持清图" : "SLAM 正在运行；当前节点不支持清图");
           }
+#endif
           if (requested_pause.has_value()) {
             setMappingPaused(*requested_pause);
           }
@@ -416,6 +426,7 @@ void OdomCalibrationWidget::setMappingPaused(const bool paused)
 
 void OdomCalibrationWidget::clearCurrentMap()
 {
+#if PICKER_STUDIO_HAS_CLEAR_MAP
   if (mapping_control_pending_ || mapping_query_pending_) {
     return;
   }
@@ -475,14 +486,19 @@ void OdomCalibrationWidget::clearCurrentMap()
         }, Qt::QueuedConnection);
       }
     });
+#else
+  setStatus("本机 slam_toolbox 未提供 ClearMap 服务接口");
+#endif
 }
 
 void OdomCalibrationWidget::setMappingControlsEnabled(const bool enabled)
 {
   pause_mapping_button_->setEnabled(enabled && mapping_state_known_ && !mapping_paused_);
   start_mapping_button_->setEnabled(enabled && mapping_state_known_ && mapping_paused_);
+#if PICKER_STUDIO_HAS_CLEAR_MAP
   clear_map_button_->setEnabled(enabled && mapping_state_known_ && clear_map_supported_ &&
     clear_map_client_ && clear_map_client_->service_is_ready());
+#endif
 }
 
 void OdomCalibrationWidget::startCapture()

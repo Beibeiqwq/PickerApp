@@ -21,8 +21,8 @@ fs::path makeWorkspace()
 {
   const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
   const auto root = fs::temp_directory_path() / ("picker_warehouse_api_" + std::to_string(stamp));
-  fs::create_directories(root / "config/bt_main");
-  fs::create_directories(root / "config/route_planner/config");
+  fs::create_directories(root / "config/behavior_tree/picker_bt_main");
+  fs::create_directories(root / "config/route_planning");
 
   RouteGraphModel graph;
   RouteNodeModel start;
@@ -41,7 +41,7 @@ fs::path makeWorkspace()
   std::string error;
   RouteGraphGeoJsonCodec route_codec;
   EXPECT_TRUE(route_codec.saveToFile(
-    graph, (root / "config/route_planner/config/roadnet.geojson").string(), error)) << error;
+    graph, (root / "config/route_planning/roadnet.geojson").string(), error)) << error;
 
   BtTaskTableModel tasks;
   BtTaskModel task;
@@ -53,7 +53,7 @@ fs::path makeWorkspace()
   tasks.tasks.push_back(task);
   BtTaskTableCodec task_codec;
   EXPECT_TRUE(task_codec.saveToYaml(
-    tasks, (root / "config/bt_main/task_waypoints.yaml").string(), error)) << error;
+    tasks, (root / "config/behavior_tree/picker_bt_main/task_waypoints.yaml").string(), error)) << error;
   return root;
 }
 
@@ -89,7 +89,7 @@ TEST(WarehouseApi, ReadsAndValidatesTasksAndRoadnet)
 TEST(WarehouseApi, SavesWithBackupAndRejectsInvalidTasksWithoutWriting)
 {
   const auto root = makeWorkspace();
-  const auto task_path = root / "config/bt_main/task_waypoints.yaml";
+  const auto task_path = root / "config/behavior_tree/picker_bt_main/task_waypoints.yaml";
   const auto original = readFile(task_path);
   WarehouseApi api(root.string());
 

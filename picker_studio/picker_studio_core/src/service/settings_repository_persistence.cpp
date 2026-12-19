@@ -30,11 +30,10 @@ bool SettingsRepository::save(std::vector<SettingDefinition> & settings, std::st
     return true;
   }
 
-  const fs::path workspace(workspace_root_);
   std::unordered_map<std::string, ParsedFile> outputs;
   for (const auto & [filepath, changes] : changes_by_file) {
     ParsedFile parsed;
-    if (!parseConfigFile(filepath, workspace, parsed, error)) {
+    if (!parseConfigFile(filepath, config_root_, parsed, error)) {
       return false;
     }
     for (const auto * change : changes) {
@@ -64,17 +63,17 @@ bool SettingsRepository::save(std::vector<SettingDefinition> & settings, std::st
     outputs.emplace(filepath, std::move(parsed));
   }
 
-  const fs::path backup_root = workspace / "config/.warehouse_editor_backups" / timestamp();
+  const fs::path backup_root = config_root_ / ".warehouse_editor_backups" / timestamp();
   std::error_code ec;
   for (const auto & [filepath, parsed] : outputs) {
     (void)parsed;
     const fs::path source(filepath);
-    const fs::path relative = fs::relative(source, workspace, ec);
+    const fs::path relative = fs::relative(source, config_root_, ec);
     if (ec) {
       error = "创建备份相对路径失败: " + ec.message();
       return false;
     }
-    const fs::path backup = backup_root / relative;
+    const fs::path backup = backup_root / "config" / relative;
     fs::create_directories(backup.parent_path(), ec);
     if (ec) {
       error = "创建备份目录失败: " + ec.message();
@@ -124,7 +123,7 @@ bool SettingsRepository::restoreLastBackup(std::string & error)
     error = "当前会话还没有可恢复的配置备份";
     return false;
   }
-  const fs::path backup_root(last_backup_path_);
+  const fs::path backup_root = fs::path(last_backup_path_) / "config";
   std::error_code ec;
   if (!fs::exists(backup_root, ec)) {
     error = "备份目录不存在: " + last_backup_path_;
@@ -139,7 +138,11 @@ bool SettingsRepository::restoreLastBackup(std::string & error)
       continue;
     }
     const fs::path relative = fs::relative(it->path(), backup_root, ec);
-    const fs::path target = fs::path(workspace_root_) / relative;
+    if (ec) {
+      error = "恢复配置相对路径失败: " + ec.message();
+      return false;
+    }
+    const fs::path target = config_root_ / relative;
     fs::create_directories(target.parent_path(), ec);
     fs::copy_file(it->path(), target, fs::copy_options::overwrite_existing, ec);
     if (ec) {

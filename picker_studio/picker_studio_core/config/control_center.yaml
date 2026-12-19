@@ -259,6 +259,20 @@ entries:
     conflict_group: route_tools
     risk: normal
     enabled: true
+  - id: route_preview_debugger
+    title: 路网规划预览（调试器）
+    category: 路网调试
+    kind: ros_launch
+    package: picker_route_planner_debugger
+    executable: route_path_preview.launch.py
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: route_tools
+    risk: normal
+    enabled: true
   - id: route_tool
     title: RViz 路网工具
     category: 路网调试
@@ -2014,6 +2028,20 @@ entries:
     category: 功能包构建
     kind: package_build
     package: picker_launch
+    executable: ""
+    script: ""
+    arguments:
+      []
+    expected_nodes:
+      []
+    conflict_group: ""
+    risk: confirm
+    enabled: true
+  - id: build_package_picker_localization_cpp
+    title: 构建 picker_localization_cpp
+    category: 功能包构建
+    kind: package_build
+    package: picker_localization_cpp
     executable: ""
     script: ""
     arguments:

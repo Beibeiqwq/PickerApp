@@ -98,14 +98,25 @@ fs::path ProjectPaths::packageConfigRoot()
 
 fs::path ProjectPaths::configRoot()
 {
+  return configRoot(workspaceRoot());
+}
+
+fs::path ProjectPaths::configRoot(const fs::path & workspace)
+{
   const auto configured = envPath("PICKER_CONFIG_ROOT");
-  return configured.empty() ? workspaceRoot() / "config" : absolutePath(configured);
+  return configured.empty() ? workspace / "config" : absolutePath(configured);
 }
 
 fs::path ProjectPaths::mapsRoot()
 {
   const auto configured = envPath("PICKER_MAPS_ROOT");
-  return configured.empty() ? workspaceRoot() / "maps" : absolutePath(configured);
+  return configured.empty() ? workspaceRoot() / "map" : absolutePath(configured);
+}
+
+fs::path ProjectPaths::defaultMapFile()
+{
+  const auto configured = envPath("PICKER_DEFAULT_MAP_FILE");
+  return configured.empty() ? mapsRoot() / "a123/a123.yaml" : absolutePath(configured);
 }
 
 fs::path ProjectPaths::warehouseLayoutFile()
@@ -115,32 +126,32 @@ fs::path ProjectPaths::warehouseLayoutFile()
 
 fs::path ProjectPaths::roadnetFile()
 {
-  return configRoot() / "route_planner/config/roadnet.geojson";
+  return configRoot() / kRoadnetRelativePath;
 }
 
 fs::path ProjectPaths::btTaskFile()
 {
-  return configRoot() / "bt_main/task_waypoints.yaml";
+  return configRoot() / kBtTaskRelativePath;
 }
 
 fs::path ProjectPaths::pconfigFile()
 {
-  return configRoot() / "pconfig_private.cfg";
+  return configRoot() / kPconfigRelativePath;
 }
 
 fs::path ProjectPaths::launchConfigFile()
 {
-  return configRoot() / "picker_launch/picker_car_roadnet.launch.yaml";
+  return configRoot() / "launch/picker_car_roadnet.launch.yaml";
 }
 
 fs::path ProjectPaths::rfidRecoveryFile()
 {
-  return configRoot() / "picker_recovery_pose/rfid_recovery_poses.yaml";
+  return configRoot() / "recovery/rfid_recovery_poses.yaml";
 }
 
 fs::path ProjectPaths::legacyRfidRecoveryFile()
 {
-  return packageConfigRoot() / "picker_recovery_pose/rfid_recovery_poses.yaml";
+  return packageConfigRoot() / "recovery/rfid_recovery_poses.yaml";
 }
 
 fs::path ProjectPaths::resolvedRfidRecoveryFile()
@@ -155,12 +166,12 @@ fs::path ProjectPaths::resolvedRfidRecoveryFile()
 
 fs::path ProjectPaths::recoveryParamsFile()
 {
-  return configRoot() / "picker_recovery_pose/recovery_location.yaml";
+  return configRoot() / "recovery/recovery_location.yaml";
 }
 
 fs::path ProjectPaths::nav2ParamsFile()
 {
-  return configRoot() / "nav2_param/nav2_params.yaml";
+  return configRoot() / "navigation/nav2/nav2_params.yaml";
 }
 
 }  // namespace picker_studio

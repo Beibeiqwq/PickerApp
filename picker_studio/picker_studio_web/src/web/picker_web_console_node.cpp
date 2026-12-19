@@ -1,5 +1,6 @@
 #include "picker_web_console_node_internal.hpp"
 #include "picker_web_console_server.hpp"
+#include "navigation_launch.hpp"
 
 namespace picker_studio::web_detail
 {
@@ -49,16 +50,19 @@ PickerWebConsoleNode::PickerWebConsoleNode()
     "mapping.map_save_directory", ProjectPaths::mapsRoot().string());
   // 地图和路网使用同目录、同文件名，便于一起编辑和管理。
   default_map_file_ = declare_parameter<std::string>(
-    "navigation.default_map_file", (ProjectPaths::mapsRoot() / "a123/a123.yaml").string());
+    "navigation.default_map_file", ProjectPaths::defaultMapFile().string());
   localization_method_ = declare_parameter<std::string>(
-    "navigation.localization_method", "slam_toolbox");
+    "navigation.localization_method", "cartographer");
+  if (!isSupportedLocalizationMethod(localization_method_)) {
+    throw std::invalid_argument("navigation.localization_method 无效: " + localization_method_);
+  }
   auto_relocalize_ = declare_parameter<bool>(
-    "navigation.auto_relocalize", true);
+    "navigation.auto_relocalize", true) && localization_method_ == "amcl";
   map_serialize_service_ = declare_parameter<std::string>(
     "mapping.map_serialize_service", "/slam_toolbox/serialize_map");
   mapping_params_file_ = declare_parameter<std::string>(
     "mapping.params_file",
-    (ProjectPaths::configRoot() / "nav2_param/mapper_params_online_async.yaml").string());
+    (ProjectPaths::configRoot() / "localization/mapper_params_online_async.yaml").string());
   max_vx_ = declare_parameter<double>("teleop.max_linear_speed", 0.20);
   max_wz_ = declare_parameter<double>("teleop.max_angular_speed", 0.45);
   if (port_value < 1 || port_value > 65535) {

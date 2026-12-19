@@ -211,7 +211,7 @@ std::filesystem::path checkedMapResource(
   const auto yaml = canonicalPath(yaml_path, "地图 YAML");
   const auto map_directory = yaml.parent_path();
   if (map_directory.parent_path() != root || !pathWithin(root, map_directory)) {
-    throw std::runtime_error("地图 YAML 不在允许的 maps 目录下");
+    throw std::runtime_error("地图 YAML 不在允许的地图根目录下");
   }
   const auto resource = canonicalPath(map_directory / relative, description);
   if (!pathWithin(root, resource)) {
@@ -229,7 +229,7 @@ std::filesystem::path checkedMapYaml(
   if (map_directory.parent_path() != root || !pathWithin(root, map_directory) ||
     yaml.extension() != ".yaml")
   {
-    throw std::runtime_error("地图 YAML 不在允许的 maps 目录下");
+    throw std::runtime_error("地图 YAML 不在允许的地图根目录下");
   }
   return yaml;
 }

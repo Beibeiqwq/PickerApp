@@ -11,6 +11,7 @@
 #include "picker_studio/codec/route_graph_geojson_codec.hpp"
 #include "picker_studio/model/warehouse_layout_model.hpp"
 #include "picker_studio/service/import_service.hpp"
+#include "picker_studio/service/project_paths.hpp"
 
 namespace picker_studio
 {
@@ -19,9 +20,6 @@ namespace
 
 namespace fs = std::filesystem;
 using Json = nlohmann::json;
-
-constexpr char kTasksRelativePath[] = "config/bt_main/task_waypoints.yaml";
-constexpr char kRoadnetRelativePath[] = "config/route_planner/config/roadnet.geojson";
 
 ApiResponse errorResponse(int status, const std::string & message)
 {
@@ -186,7 +184,7 @@ bool saveWithBackup(
 }  // namespace
 
 WarehouseApi::WarehouseApi(std::string workspace_root)
-: workspace_root_(std::move(workspace_root))
+: workspace_root_(std::move(workspace_root)), config_root_(ProjectPaths::configRoot(workspace_root_))
 {
 }
 
@@ -220,9 +218,9 @@ ApiResponse WarehouseApi::handle(
 bool WarehouseApi::loadLayout(WarehouseLayout & layout, std::string & error) const
 {
   ImportPaths paths;
-  paths.roadnet_file = (fs::path(workspace_root_) / kRoadnetRelativePath).string();
-  paths.bt_task_yaml_file = (fs::path(workspace_root_) / kTasksRelativePath).string();
-  const auto pconfig_path = fs::path(workspace_root_) / "config/pconfig_private.cfg";
+  paths.roadnet_file = (config_root_ / ProjectPaths::kRoadnetRelativePath).string();
+  paths.bt_task_yaml_file = (config_root_ / ProjectPaths::kBtTaskRelativePath).string();
+  const auto pconfig_path = config_root_ / ProjectPaths::kPconfigRelativePath;
   if (fs::exists(pconfig_path)) paths.pconfig_private_file = pconfig_path.string();
   ImportService importer;
   return importer.importLegacy(paths, layout, error);
@@ -292,7 +290,7 @@ ApiResponse WarehouseApi::putTasks(const Json & request)
   const auto validation = validateLayout(layout);
   if (validation.status != 200) return validation;
 
-  const auto target = (fs::path(workspace_root_) / kTasksRelativePath).string();
+  const auto target = (config_root_ / ProjectPaths::kBtTaskRelativePath).string();
   BtTaskTableCodec codec;
   std::string backup;
   if (!saveWithBackup(target, [&](const std::string & path, std::string & save_error) {
@@ -322,7 +320,7 @@ ApiResponse WarehouseApi::putRoadnet(const Json & request)
   const auto validation = validateLayout(layout);
   if (validation.status != 200) return validation;
 
-  const auto target = (fs::path(workspace_root_) / kRoadnetRelativePath).string();
+  const auto target = (config_root_ / ProjectPaths::kRoadnetRelativePath).string();
   RouteGraphGeoJsonCodec codec;
   std::string backup;
   if (!saveWithBackup(target, [&](const std::string & path, std::string & save_error) {

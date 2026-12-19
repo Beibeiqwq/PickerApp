@@ -161,6 +161,7 @@ WebSnapshot PickerWebConsoleNode::snapshot()
     {"bt_task", bt_status}, {"bt_task_running", bt_running},
     {"selected_map_file", selectedMapFile()}, {"default_map_file", default_map_file_},
     {"localization_method", localization_method_},
+    {"localization_methods", {"cartographer", "slam_toolbox", "amcl"}},
     {"auto_relocalize", auto_relocalize_},
     {"selected_slam_posegraph_file", selectedPosegraphFile()},
     {"planned_path", pathJson(planned_path)},

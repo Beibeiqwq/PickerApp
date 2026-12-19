@@ -1,5 +1,6 @@
 #pragma once
 
+#include <filesystem>
 #include <string>
 
 #include <nlohmann/json.hpp>
@@ -35,6 +36,7 @@ private:
   ApiResponse validateLayout(const class WarehouseLayout & layout) const;
 
   std::string workspace_root_;
+  std::filesystem::path config_root_;
 };
 
 }  // namespace picker_studio

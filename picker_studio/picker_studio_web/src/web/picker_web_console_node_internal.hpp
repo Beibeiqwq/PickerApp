@@ -328,8 +328,8 @@ private:
   std::string map_save_directory_;
   std::string mapping_params_file_;
   std::string default_map_file_;
-  std::string localization_method_{"slam_toolbox"};
-  bool auto_relocalize_{true};
+  std::string localization_method_{"cartographer"};
+  bool auto_relocalize_{false};
   std::string selected_map_file_;
   std::string selected_posegraph_file_;
   std::mutex map_library_mutex_;

@@ -382,7 +382,7 @@ Json PickerWebConsoleNode::loadMapEdit(const std::string & name)
   if (!validMapName(name)) return {{"t", "result"}, {"ok", false}, {"message", "地图名无效"}};
   const auto yaml = std::filesystem::path(map_save_directory_) / name / (name + ".yaml");
   if (!std::filesystem::is_regular_file(yaml)) {
-    return {{"t", "result"}, {"ok", false}, {"message", "只支持编辑已保存到 maps 目录的地图"}};
+    return {{"t", "result"}, {"ok", false}, {"message", "只支持编辑已保存到地图根目录的地图"}};
   }
   try {
     auto frame = editMapFrame(yaml, map_save_directory_);
@@ -487,7 +487,7 @@ Json PickerWebConsoleNode::saveMapEdit(const std::string & name, const std::stri
       !safeMapSidecarPath(temp_pgm) || !safeMapSidecarPath(temp_yaml) ||
       !safeMapSidecarPath(target_route) || !safeMapSidecarPath(target_walls))
     {
-      throw std::runtime_error("目标地图资源越过 maps 目录边界");
+      throw std::runtime_error("目标地图资源越过地图根目录边界");
     }
     std::filesystem::create_directories(target_directory);
     const auto source_frame = editMapFrame(source_yaml, map_save_directory_);
@@ -536,7 +536,7 @@ Json PickerWebConsoleNode::saveMapEdit(const std::string & name, const std::stri
       const auto backup_pgm = backup_directory / (name + "-" + std::to_string(timestamp) + ".pgm");
       const auto backup_yaml = backup_directory / (name + "-" + std::to_string(timestamp) + ".yaml");
       if (!safeMapSidecarPath(backup_pgm) || !safeMapSidecarPath(backup_yaml)) {
-        throw std::runtime_error("地图备份路径越过 maps 目录边界");
+        throw std::runtime_error("地图备份路径越过地图根目录边界");
       }
       std::filesystem::create_directories(backup_directory);
       std::filesystem::copy_file(target_pgm, backup_pgm);
@@ -552,7 +552,7 @@ Json PickerWebConsoleNode::saveMapEdit(const std::string & name, const std::stri
       for (const auto & entry : std::filesystem::directory_iterator(source_directory)) {
         if (entry.path().extension() == ".posegraph" || entry.path().extension() == ".data") {
           if (!safeMapSidecarPath(entry.path())) {
-            throw std::runtime_error("位姿图资源越过 maps 目录边界");
+            throw std::runtime_error("位姿图资源越过地图根目录边界");
           }
           const auto source_sidecar = canonicalPath(entry.path(), "位姿图资源");
           if (source_sidecar.parent_path() != source_directory) {
@@ -560,7 +560,7 @@ Json PickerWebConsoleNode::saveMapEdit(const std::string & name, const std::stri
           }
           const auto target_sidecar = target_directory / source_sidecar.filename();
           if (!safeMapSidecarPath(target_sidecar)) {
-            throw std::runtime_error("位姿图目标路径越过 maps 目录边界");
+            throw std::runtime_error("位姿图目标路径越过地图根目录边界");
           }
           std::filesystem::copy_file(source_sidecar, target_sidecar);
         }
@@ -741,7 +741,7 @@ Json PickerWebConsoleNode::deleteMap(const std::string & name)
   const auto yaml = directory / (name + ".yaml");
   const bool selected = selectedMapFile() == std::filesystem::absolute(yaml).lexically_normal().string();
   if (!std::filesystem::is_regular_file(yaml)) {
-    return {{"t", "result"}, {"ok", false}, {"message", "只允许删除 maps 目录中的已保存地图"}};
+    return {{"t", "result"}, {"ok", false}, {"message", "只允许删除地图根目录中的已保存地图"}};
   }
   std::error_code error;
   std::filesystem::remove_all(directory, error);

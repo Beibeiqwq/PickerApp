@@ -15,21 +15,19 @@ namespace fs = std::filesystem;
 using namespace settings_detail;
 
 SettingsRepository::SettingsRepository(std::string workspace_root)
-: workspace_root_(std::move(workspace_root))
+: workspace_root_(std::move(workspace_root)), config_root_(ProjectPaths::configRoot(workspace_root_))
 {
 }
 
 std::vector<SettingDefinition> SettingsRepository::scan(std::string & error) const
 {
   std::vector<fs::path> files;
-  const fs::path workspace(workspace_root_);
-  const fs::path config_root = workspace / "config";
   std::error_code ec;
-  if (!fs::exists(config_root, ec)) {
-    error = "配置目录不存在: " + config_root.string();
+  if (!fs::exists(config_root_, ec)) {
+    error = "配置目录不存在: " + config_root_.string();
     return {};
   }
-  for (fs::recursive_directory_iterator it(config_root, ec), end; it != end; it.increment(ec)) {
+  for (fs::recursive_directory_iterator it(config_root_, ec), end; it != end; it.increment(ec)) {
     if (ec) {
       error = "扫描配置目录失败: " + ec.message();
       return {};
@@ -47,7 +45,7 @@ std::vector<SettingDefinition> SettingsRepository::scan(std::string & error) con
   std::vector<SettingDefinition> settings;
   for (const auto & file : files) {
     ParsedFile parsed;
-    if (!parseConfigFile(file, workspace, parsed, error)) {
+    if (!parseConfigFile(file, config_root_, parsed, error)) {
       return {};
     }
     for (auto & entry : parsed.settings) {

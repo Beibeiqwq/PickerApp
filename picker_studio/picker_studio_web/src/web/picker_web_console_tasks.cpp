@@ -1,4 +1,5 @@
 #include "picker_web_console_node_internal.hpp"
+#include "navigation_launch.hpp"
 
 namespace picker_studio::web_detail
 {
@@ -37,12 +38,13 @@ Json PickerWebConsoleNode::startTask(
   }
   std::string map_file = default_map_file_;
   std::string posegraph_file;
+  std::vector<std::string> launch_args;
   std::string localization_method = requested_localization_method;
   const bool auto_relocalize = requested_auto_relocalize && localization_method == "amcl";
   RCLCPP_INFO(get_logger(), "启动导航参数: localization_method=%s, auto_relocalize=%s",
     localization_method.c_str(), auto_relocalize ? "true" : "false");
   if (mode == "navigation") {
-    if (localization_method != "slam_toolbox" && localization_method != "amcl") {
+    if (!isSupportedLocalizationMethod(localization_method)) {
       return {{"t", "result"}, {"ok", false}, {"message", "定位方式无效"}};
     }
     map_file = requested_map.empty() ? selectedMapFile() : requested_map;
@@ -56,21 +58,23 @@ Json PickerWebConsoleNode::startTask(
     if (found == available["maps"].end()) {
       return {{"t", "result"}, {"ok", false}, {"message", "请选择一张有效地图后再启动导航"}};
     }
+    posegraph_file = found->value("posegraph", "");
+    if (localization_method == "slam_toolbox" &&
+      (posegraph_file.empty() || !posegraphExists(posegraph_file))) {
+      return {{"t", "result"}, {"ok", false},
+        {"message", "这张地图没有配套的 SLAM 序列化文件，请选择 Cartographer、AMCL 或先配对位姿图"}};
+    }
     {
       std::lock_guard<std::mutex> lock(map_library_mutex_);
       selected_map_file_ = map_file;
-      posegraph_file = found->value("posegraph", "");
       selected_posegraph_file_ = posegraph_file;
       localization_method_ = localization_method;
       auto_relocalize_ = auto_relocalize;
     }
     RCLCPP_INFO(get_logger(), "启动导航地图: map_file=%s, slam_posegraph_file=%s",
       map_file.c_str(), posegraph_file.empty() ? "<none>" : posegraph_file.c_str());
-    if (localization_method == "slam_toolbox" &&
-      (posegraph_file.empty() || !posegraphExists(posegraph_file))) {
-      return {{"t", "result"}, {"ok", false},
-        {"message", "这张地图没有配套的 SLAM 序列化文件，请选择 AMCL 或先配对位姿图"}};
-    }
+    launch_args = navigationLaunchArguments({map_file, routeFileForMap(map_file),
+      localization_method, posegraph_file, auto_relocalize});
   }
 
   std::lock_guard<std::mutex> operation_lock(task_operation_mutex_);
@@ -102,16 +106,6 @@ Json PickerWebConsoleNode::startTask(
     const char * launch_file = mode == "mapping" ?
       "picker_map_create_launch.py" : "picker_car_roadnet.launch.py";
     if (mode == "navigation") {
-      std::vector<std::string> launch_args = {
-        "ros2", "launch", "picker_launch", launch_file,
-        "map_file:=" + map_file,
-        "web_map_file:=" + map_file,
-        "web_roadnet_file:=" + routeFileForMap(map_file),
-        "localization_method:=" + localization_method,
-        "use_auto_relocalize:=" + std::string(auto_relocalize ? "true" : "false")};
-      if (!posegraph_file.empty()) {
-        launch_args.push_back("slam_posegraph_file:=" + posegraph_file);
-      }
       std::vector<char *> argv;
       argv.reserve(launch_args.size() + 1U);
       for (auto & arg : launch_args) argv.push_back(arg.data());

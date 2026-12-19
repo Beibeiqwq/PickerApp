@@ -1,5 +1,6 @@
 #pragma once
 
+#include <filesystem>
 #include <string>
 #include <vector>
 
@@ -29,6 +30,7 @@ public:
 
 private:
   std::string workspace_root_;
+  std::filesystem::path config_root_;
   std::string last_backup_path_;
 };
 

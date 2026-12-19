@@ -94,7 +94,7 @@ TEST_F(StaticTfConfigTest, RejectsOutOfRangeAndMissingFields)
 
 TEST_F(StaticTfConfigTest, SavesAndLoadsYamlAtomically)
 {
-  const auto path = directory_ / "picker_launch/static_tf.yaml";
+  const auto path = directory_ / "launch/static_tf.yaml";
   auto config = defaultStaticTfConfig();
   config.imu.x = 1.25;
   config.lidar.roll_deg = -90.0;
