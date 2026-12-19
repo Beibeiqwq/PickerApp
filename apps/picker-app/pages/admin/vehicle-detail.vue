@@ -101,6 +101,26 @@
             </view>
           </view>
 
+          <view class="section-card">
+            <view class="section-heading">
+              <UxIcon name="activity" :size="34" />
+              <text class="section-title">Studio 远程令牌</text>
+              <text class="status-chip" :class="remoteTokenStatus.configured ? 'active' : 'disabled'">
+                {{ remoteTokenStatus.configured ? '已配置' : remoteTokenStatus.available ? '未配置' : '未接入网关' }}
+              </text>
+            </view>
+            <view class="section-body">
+              <text class="row-note">用于云端向车端 Studio 服务注入认证。已保存令牌不会回显，修改后需要同步车端配置。</text>
+              <text v-if="!remoteTokenStatus.editable" class="row-note">请先在 STUDIO_UPSTREAMS 为该车辆配置 tokenFile。</text>
+              <input v-model="remoteToken" class="form-input" password placeholder="输入新的远程令牌（至少 32 个字符）" aria-label="新的 Studio 远程令牌" :disabled="!remoteTokenStatus.editable || savingRemoteToken" />
+            </view>
+            <view class="section-actions">
+              <button class="settings-button secondary-button" :loading="savingRemoteToken" :disabled="!remoteTokenStatus.editable || savingRemoteToken" @click="saveRemoteToken">
+                {{ remoteTokenStatus.configured ? '替换远程令牌' : '设置远程令牌' }}
+              </button>
+            </view>
+          </view>
+
           <view class="section-card billing-settings">
             <view class="section-heading">
               <UxIcon name="calendar" :size="34" />
@@ -166,7 +186,7 @@ import { onLoad } from '@dcloudio/uni-app'
 import UxShell from '../../components/uxbox/UxShell.vue'
 import UxIcon from '../../components/uxbox/UxIcon.vue'
 import VehicleId from '../../components/uxbox/VehicleId.vue'
-import { deleteVehicle, disableVehicleStudioRelay, fetchAdminVehicles, fetchVehicleStudioRelay, issueVehicleBindingCode, setVehicleAuthKey, setVehicleBilling, setVehicleDeposit, setVehicleStudioRelay, updateVehicle } from '../../services/adminApi'
+import { deleteVehicle, disableVehicleStudioRelay, fetchAdminVehicles, fetchVehicleStudioRelay, fetchVehicleStudioRemoteToken, issueVehicleBindingCode, setVehicleAuthKey, setVehicleBilling, setVehicleDeposit, setVehicleStudioRelay, setVehicleStudioRemoteToken, updateVehicle } from '../../services/adminApi'
 
 const vehicleId = ref('')
 const vehicle = ref(null)
@@ -176,11 +196,14 @@ const savingBilling = ref(false)
 const savingDeposit = ref(false)
 const savingKey = ref(false)
 const savingRelay = ref(false)
+const savingRemoteToken = ref(false)
 const issuingCode = ref(false)
 const deleting = ref(false)
 const secret = ref('')
 const relayToken = ref('')
 const relayStatus = ref({ configured: false, enabled: false, online: false })
+const remoteToken = ref('')
+const remoteTokenStatus = ref({ available: false, configured: false, editable: false, mode: null })
 const form = reactive({ name: '', remark: '', status: 'active' })
 const billing = reactive({ amountYuan: '0.00', enabled: true })
 const deposit = reactive({ amountYuan: '0.00', remark: '' })
@@ -202,7 +225,12 @@ async function loadVehicle() {
     billing.enabled = item.billing_enabled === undefined || item.billing_enabled === null || Number(item.billing_enabled) === 1
     deposit.amountYuan = centsToYuan(item.deposit_amount_cents)
     deposit.remark = item.deposit_remark || ''
-    relayStatus.value = await fetchVehicleStudioRelay(vehicleId.value)
+    const [relayStatusValue, remoteTokenStatusValue] = await Promise.all([
+      fetchVehicleStudioRelay(vehicleId.value),
+      fetchVehicleStudioRemoteToken(vehicleId.value)
+    ])
+    relayStatus.value = relayStatusValue
+    remoteTokenStatus.value = remoteTokenStatusValue
   } catch (error) { uni.showToast({ title: error.message || '加载失败', icon: 'none' }) } finally { loading.value = false }
 }
 
@@ -213,6 +241,11 @@ async function saveKey() { if (!secret.value) return toast('请输入新的上�
 async function saveRelay() {
   if (relayToken.value.length < 8) return toast('中继令牌至少需要 8 个字符')
   await runSave('Studio Relay 令牌已保存', (value) => { savingRelay.value = value }, () => setVehicleStudioRelay(vehicleId.value, relayToken.value), () => { relayToken.value = '' })
+}
+async function saveRemoteToken() {
+  const token = remoteToken.value.trim()
+  if (token.length < 32) return toast('远程令牌至少需要 32 个字符')
+  await runSave('Studio 远程令牌已保存', (value) => { savingRemoteToken.value = value }, () => setVehicleStudioRemoteToken(vehicleId.value, token), () => { remoteToken.value = '' })
 }
 function disableRelay() {
   uni.showModal({

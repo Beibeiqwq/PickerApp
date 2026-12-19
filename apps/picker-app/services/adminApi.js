@@ -204,6 +204,21 @@ export function disableVehicleStudioRelay(vehicleId) {
   })
 }
 
+export function fetchVehicleStudioRemoteToken(vehicleId) {
+  return request({
+    url: `/api/admin/vehicles/${encodeURIComponent(vehicleId)}/studio-remote-token`,
+    method: 'GET'
+  })
+}
+
+export function setVehicleStudioRemoteToken(vehicleId, token) {
+  return request({
+    url: `/api/admin/vehicles/${encodeURIComponent(vehicleId)}/studio-remote-token`,
+    method: 'POST',
+    data: { token }
+  })
+}
+
 export async function setVehicleBilling(vehicleId, payload) {
   return request({
     url: `/api/admin/vehicles/${vehicleId}/billing`,

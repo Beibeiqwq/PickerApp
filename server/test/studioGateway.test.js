@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
-import { readFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import http from 'node:http'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { test } from 'node:test'
 import express from 'express'
 import WebSocket, { WebSocketServer } from 'ws'
@@ -124,6 +126,51 @@ test('Studio binds the grant and sockets to an active administrator and the sele
   ])
   enabled = false
   assert.equal((await studioRequest(studioUrl + path + 'context', { headers })).status, 403)
+})
+
+test('admin can update the Studio remote token without receiving its plaintext', async (t) => {
+  const admin = { id: 'admin', customer_id: 'owner', role: 'admin' }
+  const directory = mkdtempSync(join(tmpdir(), 'picker-studio-'))
+  const tokenFile = join(directory, 'vehicle.token')
+  const oldToken = 'old-remote-token-abcdefghijklmnopqrstuvwxyz'
+  const newToken = 'new-remote-token-abcdefghijklmnopqrstuvwxyz'
+  writeFileSync(tokenFile, `${oldToken}\n`, 'utf8')
+  t.mock.method(pool, 'execute', async (sql, params) => {
+    if (sql.includes('FROM users')) return [[admin]]
+    if (sql.includes('SELECT id FROM vehicles')) return params[0] === 'car-1' ? [[{ id: 'car-1' }]] : [[]]
+    throw new Error(`unexpected database query: ${sql}`)
+  })
+
+  const manager = { close() {} }
+  const { api } = createStudioGateway({
+    origin: 'https://app.example.test',
+    appOrigin: 'https://app.example.test',
+    assets: new Map(),
+    upstreams: new Map([['car-1', { mode: 'relay', token: oldToken, tokenFile }]])
+  }, { relayManager: manager })
+  const app = express()
+  app.use(express.json())
+  app.use('/api/admin', api)
+  const server = http.createServer(app)
+  const url = await listen(server)
+  t.after(() => {
+    server.close()
+    rmSync(directory, { recursive: true, force: true })
+  })
+
+  const auth = { Authorization: `Bearer ${signUserToken(admin)}` }
+  const status = await fetch(`${url}/api/admin/vehicles/car-1/studio-remote-token`, { headers: auth })
+  assert.deepEqual(await status.json(), { available: true, configured: true, editable: true, mode: 'relay' })
+
+  const response = await fetch(`${url}/api/admin/vehicles/car-1/studio-remote-token`, {
+    method: 'POST',
+    headers: { ...auth, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ token: newToken })
+  })
+  const body = await response.text()
+  assert.equal(response.status, 200)
+  assert.doesNotMatch(body, new RegExp(newToken))
+  assert.equal(readFileSync(tokenFile, 'utf8'), `${newToken}\n`)
 })
 
 async function listen(server) {

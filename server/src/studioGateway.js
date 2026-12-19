@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { chmodSync, readFileSync, writeFileSync } from 'node:fs'
 import http from 'node:http'
 import net, { isIPv4 } from 'node:net'
 import express from 'express'
@@ -68,7 +68,7 @@ export function studioConfig(env) {
         ? readFileSync(tokenFile, 'utf8').trim()
         : ''
       if (tokenFile && token.length < 32) throw new Error(`Studio 车辆 ${id} 的车端令牌长度不足`)
-      upstreams.set(id, { mode, token })
+      upstreams.set(id, { mode, token, tokenFile })
       continue
     }
     if (!privateHost(host) || !Number.isInteger(port) || port < 1 || port > 65535 || typeof tokenFile !== 'string' || !tokenFile) {
@@ -83,7 +83,7 @@ export function studioConfig(env) {
       }
       tls = { ca: readFileSync(caFile), servername: serverName, rejectUnauthorized: true }
     }
-    upstreams.set(id, { mode: 'ssh', host, port, token, tls })
+    upstreams.set(id, { mode: 'ssh', host, port, token, tokenFile, tls })
   }
   if (!Number.isInteger(port) || port < 1 || port > 65535 || !Number.isInteger(relayProtocolVersion) || relayProtocolVersion < 1 ||
     !Number.isInteger(relayMaxStreamsPerVehicle) || relayMaxStreamsPerVehicle < 1 ||
@@ -175,6 +175,41 @@ export function createStudioGateway(settings, {
     if (result.affectedRows === 0) return res.status(404).json({ message: '中继令牌未配置或车辆无权管理' })
     relayManager.disconnect(req.params.vehicleId, '中继已禁用')
     res.json({ configured: true, enabled: false })
+  }))
+
+  api.get('/vehicles/:vehicleId/studio-remote-token', authenticate, requireAdmin, asyncHandler(async (req, res) => {
+    const vehicles = await query(
+      `SELECT id FROM vehicles WHERE id = ? AND customer_id = ? LIMIT 1`,
+      [req.params.vehicleId, req.user.customer_id]
+    )
+    if (vehicles.length === 0) return res.status(404).json({ message: '车辆不存在或无权管理' })
+    const upstream = settings?.upstreams.get(req.params.vehicleId)
+    res.set('Cache-Control', 'no-store').json({
+      available: Boolean(upstream),
+      configured: Boolean(upstream?.token),
+      editable: Boolean(upstream?.tokenFile),
+      mode: upstream?.mode || null
+    })
+  }))
+
+  api.post('/vehicles/:vehicleId/studio-remote-token', authenticate, requireAdmin, asyncHandler(async (req, res) => {
+    const token = String(req.body?.token || '').trim()
+    if (token.length < 32 || token.length > 512) {
+      return res.status(400).json({ message: '远程令牌长度必须在 32 到 512 个字符之间' })
+    }
+    const vehicles = await query(
+      `SELECT id FROM vehicles WHERE id = ? AND customer_id = ? LIMIT 1`,
+      [req.params.vehicleId, req.user.customer_id]
+    )
+    if (vehicles.length === 0) return res.status(404).json({ message: '车辆不存在或无权管理' })
+    if (!settings) return res.status(503).json({ message: '车端控制台尚未启用' })
+    const upstream = settings.upstreams.get(req.params.vehicleId)
+    if (!upstream) return res.status(404).json({ message: '该车辆尚未配置 Studio 上游' })
+    if (!upstream.tokenFile) return res.status(503).json({ message: '该车辆未配置远程令牌文件' })
+    writeFileSync(upstream.tokenFile, `${token}\n`, { encoding: 'utf8', mode: 0o600 })
+    chmodSync(upstream.tokenFile, 0o600)
+    upstream.token = token
+    res.json({ available: true, configured: true, editable: true, mode: upstream.mode })
   }))
 
   api.post('/vehicles/:vehicleId/studio-session', authenticate, requireAdmin, asyncHandler(async (req, res) => {

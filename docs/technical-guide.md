@@ -76,6 +76,8 @@ Studio Relay 让车端主动连接 PickerApp 的 WSS 接口，云服务器不需
 
 relay 上游中的 `tokenFile` 仍然是车端 Studio 服务使用的 `studio_remote_token`。车端 WSS 使用的 `studio_relay_token` 由管理员接口写入数据库哈希，两者用途不同。
 
+管理员可以在车辆设置中设置或替换 Studio 远程令牌。接口只返回令牌是否已配置，令牌明文写入 `STUDIO_UPSTREAMS` 对应的 `tokenFile`，不会出现在 API 响应或日志中。替换后需要同步更新车端 `PICKER_STUDIO_REMOTE_TOKEN_FILE` 指向的文件内容。
+
 管理员在车辆设置中录入或替换中继令牌。服务端只保存 scrypt 哈希，接口和日志不会返回令牌明文。禁用或轮换令牌会立即关闭当前车端连接。
 
 车端连接请求使用以下头部，不要把令牌放在 URL 中。
@@ -212,6 +214,8 @@ sequenceDiagram
 | GET | `/api/admin/vehicles/:vehicleId/studio-relay` | 管理员 | 查询中继配置和在线状态，不返回令牌。 |
 | POST | `/api/admin/vehicles/:vehicleId/studio-relay` | 管理员 | 设置或轮换 Studio Relay 令牌。 |
 | POST | `/api/admin/vehicles/:vehicleId/studio-relay/disable` | 管理员 | 禁用 Studio Relay 并断开车端连接。 |
+| GET | `/api/admin/vehicles/:vehicleId/studio-remote-token` | 管理员 | 查询 Studio 远程令牌配置状态，不返回令牌。 |
+| POST | `/api/admin/vehicles/:vehicleId/studio-remote-token` | 管理员 | 设置或替换 Studio 远程令牌并更新 `tokenFile`。 |
 | POST | `/api/admin/vehicles/:vehicleId/billing` | 管理员 | 设置车辆计费规则。 |
 | WS | `/ws/vehicles/:vehicleId/status?token=<JWT>` | 有车辆权限 | 订阅车辆实时状态。 |
 | WS | `/api/studio-relay/connect` | 车端中继令牌 | 车端主动建立 Studio Relay 连接。 |
