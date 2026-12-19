@@ -1,7 +1,9 @@
 import { randomBytes, randomUUID } from 'node:crypto'
-import { chmodSync, readFileSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import http from 'node:http'
 import net, { isIPv4 } from 'node:net'
+import { homedir } from 'node:os'
+import { dirname, join, resolve } from 'node:path'
 import express from 'express'
 import WebSocket, { WebSocketServer } from 'ws'
 import { query } from './db.js'
@@ -55,6 +57,7 @@ export function studioConfig(env) {
   const relayMaxStreamsPerVehicle = Number(env.STUDIO_RELAY_MAX_STREAMS_PER_VEHICLE || 8)
   const relayMaxFrameBytes = Number(env.STUDIO_RELAY_MAX_FRAME_BYTES || 65_536)
   const relayIdleTimeoutSeconds = Number(env.STUDIO_RELAY_IDLE_TIMEOUT_SECONDS || 60)
+  const remoteTokenDir = resolve(env.STUDIO_REMOTE_TOKEN_DIR || join(homedir(), '.config', 'picker-studio'))
   if (port === Number(env.PORT || 8080)) throw new Error('Studio 网关端口与业务后端冲突')
   const upstreams = new Map()
   for (const [id, upstream] of Object.entries(JSON.parse(env.STUDIO_UPSTREAMS || '{}'))) {
@@ -85,6 +88,16 @@ export function studioConfig(env) {
     }
     upstreams.set(id, { mode: 'ssh', host, port, token, tokenFile, tls })
   }
+  if (existsSync(remoteTokenDir)) {
+    for (const entry of readdirSync(remoteTokenDir, { withFileTypes: true })) {
+      const match = /^(\w[\w-]{0,63})\.token$/.exec(entry.name)
+      if (!entry.isFile() || !match || upstreams.has(match[1])) continue
+      const tokenFile = join(remoteTokenDir, entry.name)
+      const token = readFileSync(tokenFile, 'utf8').trim()
+      if (token.length < 32) throw new Error(`Studio 车辆 ${match[1]} 的车端令牌长度不足`)
+      upstreams.set(match[1], { mode: 'relay', token, tokenFile })
+    }
+  }
   if (!Number.isInteger(port) || port < 1 || port > 65535 || !Number.isInteger(relayProtocolVersion) || relayProtocolVersion < 1 ||
     !Number.isInteger(relayMaxStreamsPerVehicle) || relayMaxStreamsPerVehicle < 1 ||
     !Number.isInteger(relayMaxFrameBytes) || relayMaxFrameBytes < 1024 ||
@@ -95,7 +108,7 @@ export function studioConfig(env) {
     name, readFileSync(new URL(`../studio-web/${name}`, import.meta.url), 'utf8')
   ]))
   return {
-    origin, appOrigin, port, upstreams, assets, relayEnabled, relayPath,
+    origin, appOrigin, port, upstreams, assets, relayEnabled, relayPath, remoteTokenDir,
     relayProtocolVersion, relayMaxStreamsPerVehicle, relayMaxFrameBytes, relayIdleTimeoutSeconds
   }
 }
@@ -184,11 +197,12 @@ export function createStudioGateway(settings, {
     )
     if (vehicles.length === 0) return res.status(404).json({ message: '车辆不存在或无权管理' })
     const upstream = settings?.upstreams.get(req.params.vehicleId)
+    const canCreate = Boolean(settings?.remoteTokenDir && settings.relayEnabled !== false)
     res.set('Cache-Control', 'no-store').json({
-      available: Boolean(upstream),
+      available: Boolean(upstream) || canCreate,
       configured: Boolean(upstream?.token),
-      editable: Boolean(upstream?.tokenFile),
-      mode: upstream?.mode || null
+      editable: Boolean(upstream?.tokenFile) || canCreate,
+      mode: upstream?.mode || (canCreate ? 'relay' : null)
     })
   }))
 
@@ -203,12 +217,23 @@ export function createStudioGateway(settings, {
     )
     if (vehicles.length === 0) return res.status(404).json({ message: '车辆不存在或无权管理' })
     if (!settings) return res.status(503).json({ message: '车端控制台尚未启用' })
-    const upstream = settings.upstreams.get(req.params.vehicleId)
-    if (!upstream) return res.status(404).json({ message: '该车辆尚未配置 Studio 上游' })
+    let upstream = settings.upstreams.get(req.params.vehicleId)
+    if (!upstream) {
+      if (!settings.remoteTokenDir || settings.relayEnabled === false) {
+        return res.status(503).json({ message: 'Studio Relay 尚未启用' })
+      }
+      upstream = {
+        mode: 'relay',
+        token: '',
+        tokenFile: join(settings.remoteTokenDir, `${vehicles[0].id}.token`)
+      }
+    }
     if (!upstream.tokenFile) return res.status(503).json({ message: '该车辆未配置远程令牌文件' })
+    mkdirSync(dirname(upstream.tokenFile), { recursive: true, mode: 0o700 })
     writeFileSync(upstream.tokenFile, `${token}\n`, { encoding: 'utf8', mode: 0o600 })
     chmodSync(upstream.tokenFile, 0o600)
     upstream.token = token
+    settings.upstreams.set(vehicles[0].id, upstream)
     res.json({ available: true, configured: true, editable: true, mode: upstream.mode })
   }))
 

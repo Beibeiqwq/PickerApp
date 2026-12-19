@@ -173,6 +173,52 @@ test('admin can update the Studio remote token without receiving its plaintext',
   assert.equal(readFileSync(tokenFile, 'utf8'), `${newToken}\n`)
 })
 
+test('admin can create a relay upstream and token file on first remote-token save', async (t) => {
+  const admin = { id: 'admin', customer_id: 'owner', role: 'admin' }
+  const directory = mkdtempSync(join(tmpdir(), 'picker-studio-auto-'))
+  const token = 'auto-remote-token-abcdefghijklmnopqrstuvwxyz'
+  t.mock.method(pool, 'execute', async (sql, params) => {
+    if (sql.includes('FROM users')) return [[admin]]
+    if (sql.includes('SELECT id FROM vehicles')) return params[0] === 'car-1' ? [[{ id: 'car-1' }]] : [[]]
+    throw new Error(`unexpected database query: ${sql}`)
+  })
+
+  const settings = {
+    origin: 'https://app.example.test',
+    appOrigin: 'https://app.example.test',
+    assets: new Map(),
+    remoteTokenDir: directory,
+    upstreams: new Map()
+  }
+  const { api } = createStudioGateway(settings, { relayManager: { close() {} } })
+  const app = express()
+  app.use(express.json())
+  app.use('/api/admin', api)
+  const server = http.createServer(app)
+  const url = await listen(server)
+  t.after(() => {
+    server.close()
+    rmSync(directory, { recursive: true, force: true })
+  })
+
+  const auth = { Authorization: `Bearer ${signUserToken(admin)}` }
+  const status = await fetch(`${url}/api/admin/vehicles/car-1/studio-remote-token`, { headers: auth })
+  assert.deepEqual(await status.json(), { available: true, configured: false, editable: true, mode: 'relay' })
+
+  const response = await fetch(`${url}/api/admin/vehicles/car-1/studio-remote-token`, {
+    method: 'POST',
+    headers: { ...auth, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ token })
+  })
+  assert.equal(response.status, 200)
+  assert.equal(readFileSync(join(directory, 'car-1.token'), 'utf8'), `${token}\n`)
+  assert.deepEqual(settings.upstreams.get('car-1'), {
+    mode: 'relay',
+    token,
+    tokenFile: join(directory, 'car-1.token')
+  })
+})
+
 async function listen(server) {
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')

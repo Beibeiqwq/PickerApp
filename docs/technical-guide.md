@@ -76,7 +76,7 @@ Studio Relay 让车端主动连接 PickerApp 的 WSS 接口，云服务器不需
 
 relay 上游中的 `tokenFile` 仍然是车端 Studio 服务使用的 `studio_remote_token`。车端 WSS 使用的 `studio_relay_token` 由管理员接口写入数据库哈希，两者用途不同。
 
-管理员可以在车辆设置中设置或替换 Studio 远程令牌。接口只返回令牌是否已配置，令牌明文写入 `STUDIO_UPSTREAMS` 对应的 `tokenFile`，不会出现在 API 响应或日志中。替换后需要同步更新车端 `PICKER_STUDIO_REMOTE_TOKEN_FILE` 指向的文件内容。
+管理员可以在车辆设置中设置或替换 Studio 远程令牌。接口只返回令牌是否已配置，首次保存时会按车辆 UUID 在 `STUDIO_REMOTE_TOKEN_DIR` 中自动创建 `tokenFile`，不会把令牌放入 API 响应或日志。替换后需要同步更新车端 `PICKER_STUDIO_REMOTE_TOKEN_FILE` 指向的文件内容。
 
 管理员在车辆设置中录入或替换中继令牌。服务端只保存 scrypt 哈希，接口和日志不会返回令牌明文。禁用或轮换令牌会立即关闭当前车端连接。
 

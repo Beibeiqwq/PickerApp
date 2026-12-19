@@ -110,8 +110,8 @@
               </text>
             </view>
             <view class="section-body">
-              <text class="row-note">用于云端向车端 Studio 服务注入认证。已保存令牌不会回显，修改后需要同步车端配置。</text>
-              <text v-if="!remoteTokenStatus.editable" class="row-note">请先在 STUDIO_UPSTREAMS 为该车辆配置 tokenFile。</text>
+              <text class="row-note">用于云端向车端 Studio 服务注入认证。首次保存会按车辆 UUID 自动创建 tokenFile，已保存令牌不会回显。</text>
+              <text v-if="!remoteTokenStatus.editable" class="row-note">Studio 网关尚未启用，暂时不能保存远程令牌。</text>
               <input v-model="remoteToken" class="form-input" password placeholder="输入新的远程令牌（至少 32 个字符）" aria-label="新的 Studio 远程令牌" :disabled="!remoteTokenStatus.editable || savingRemoteToken" />
             </view>
             <view class="section-actions">
