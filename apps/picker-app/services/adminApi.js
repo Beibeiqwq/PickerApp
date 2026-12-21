@@ -121,11 +121,42 @@ export async function bindUserVehicles(userId, vehicleIds) {
   })
 }
 
+export function bindUserVehicleByCode(userId, bindingCode) {
+  return request({
+    url: `/api/admin/users/${encodeURIComponent(userId)}/vehicles/bind`,
+    method: 'POST',
+    data: { bindingCode }
+  })
+}
+
+export function unbindUserVehicle(userId, vehicleId) {
+  return request({
+    url: `/api/admin/users/${encodeURIComponent(userId)}/vehicles/${encodeURIComponent(vehicleId)}`,
+    method: 'DELETE'
+  })
+}
+
 export async function setUserBalance(userId, balanceCents) {
   return request({
     url: `/api/admin/users/${userId}/balance`,
     method: 'POST',
     data: { balanceCents }
+  })
+}
+
+export function rechargeUserBalance(userId, amountCents) {
+  return request({
+    url: `/api/admin/users/${encodeURIComponent(userId)}/balance/recharge`,
+    method: 'POST',
+    data: { amountCents }
+  })
+}
+
+export function deductUserBalance(userId, amountCents) {
+  return request({
+    url: `/api/admin/users/${encodeURIComponent(userId)}/balance/deduct`,
+    method: 'POST',
+    data: { amountCents }
   })
 }
 

@@ -682,6 +682,44 @@ export async function setUserBalance(actor, userId, nextBalance) {
   })
 }
 
+export async function adjustUserBalance(actor, userId, amountCents, direction) {
+  if (!Number.isInteger(amountCents) || amountCents <= 0) throw httpError(400, '金额不合法')
+  return withTransaction(async (connection) => {
+    const [users] = await connection.execute(
+      `SELECT id, customer_id, balance_cents FROM users
+       WHERE id = ? AND customer_id = ? LIMIT 1 FOR UPDATE`,
+      [userId, actor.customer_id]
+    )
+    const target = users[0]
+    if (!target) throw httpError(404, '用户不存在或无权管理')
+    const currentBalance = Number(target.balance_cents || 0)
+    const diff = direction === 'recharge' ? amountCents : -amountCents
+    const nextBalance = currentBalance + diff
+    if (nextBalance < 0) throw httpError(400, '用户余额不足，无法扣费')
+    const orderNo = await nextOrderNo(connection, direction === 'recharge' ? ORDER_PREFIX.recharge : ORDER_PREFIX.adjustment)
+    await connection.execute(
+      `UPDATE users SET balance_cents = ? WHERE id = ? AND customer_id = ?`,
+      [nextBalance, userId, actor.customer_id]
+    )
+    await connection.execute(
+      `INSERT INTO account_transactions
+       (customer_id, user_id, order_no, type, title, amount_cents, balance_after_cents, remark)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        actor.customer_id,
+        userId,
+        orderNo,
+        direction === 'recharge' ? 'recharge' : 'deduct',
+        direction === 'recharge' ? '管理员充值' : '管理员扣费',
+        diff,
+        nextBalance,
+        `管理员 ${actor.username} ${direction === 'recharge' ? '充值' : '扣费'}`
+      ]
+    )
+    return orderNo
+  })
+}
+
 export async function saveVehicleBillingSettings(customerId, vehicleId, amount, enabled) {
   const mode = 'day'
   const vehicles = await query(

@@ -6,7 +6,7 @@ import { asyncHandler } from '../utils/asyncHandler.js'
 import { httpError } from '../utils/httpError.js'
 import { isVehicleOnline } from '../utils/vehicleOnline.js'
 import { updateAssignedVehicleLease } from '../services/leaseService.js'
-import { clearUserHenhouseAssignments, releaseBindingsIfUserInactive, replaceUserVehicles } from '../services/vehicleBindingService.js'
+import { bindUserVehicleByCode, clearUserHenhouseAssignments, releaseBindingsIfUserInactive, replaceUserVehicles, unbindUserVehicle } from '../services/vehicleBindingService.js'
 import { buildNextBillingInfo, reconcileUserBilling, runBillingForUser, summarizeBillingChanges } from '../services/billingService.js'
 import { invalidateUserStatusSubscriptions, publishVehicleStatusSnapshots } from '../ws/statusHub.js'
 
@@ -43,6 +43,7 @@ router.get('/users', asyncHandler(async (req, res) => {
                     'id', v.id,
                     'name', v.name,
                     'sn', v.sn,
+                    'bindingCode', v.binding_code,
                     'status', v.status,
                     'statusUpdatedAt', s.updated_at,
                     'bindingStartedAt', uv.created_at,
@@ -250,6 +251,29 @@ router.post('/users/:userId/vehicles', asyncHandler(async (req, res) => {
     success: true,
     billingResult: result
   })
+}))
+
+router.post('/users/:userId/vehicles/bind', asyncHandler(async (req, res) => {
+  const { userId } = req.params
+  const customerId = req.user.customer_id
+  const bindingCode = String(req.body?.bindingCode || '').trim().toLowerCase()
+  if (!/^[0-9a-f]{24}$/.test(bindingCode)) throw httpError(400, '请输入有效的车辆绑定码')
+  const vehicleId = await withTransaction((connection) =>
+    bindUserVehicleByCode(connection, customerId, { userId, bindingCode }))
+  invalidateUserStatusSubscriptions(userId)
+  const { vehicleIds, result } = await reconcileUserBilling(userId, customerId)
+  await publishVehicleStatusSnapshots([vehicleId, ...vehicleIds])
+  res.json({ success: true, billingResult: result })
+}))
+
+router.delete('/users/:userId/vehicles/:vehicleId', asyncHandler(async (req, res) => {
+  const { userId, vehicleId } = req.params
+  const customerId = req.user.customer_id
+  await withTransaction((connection) => unbindUserVehicle(connection, customerId, { userId, vehicleId }))
+  invalidateUserStatusSubscriptions(userId)
+  const { vehicleIds, result } = await reconcileUserBilling(userId, customerId)
+  await publishVehicleStatusSnapshots([vehicleId, ...vehicleIds])
+  res.json({ success: true, billingResult: result })
 }))
 
 function parseJsonArray(value) {

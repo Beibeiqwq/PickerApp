@@ -57,24 +57,17 @@
                 </view>
               </template>
               <template v-else>
-                <text v-if="loadingVehicles" class="user-panel-note">正在加载车辆…</text>
-                <view v-else-if="vehiclesFailed" class="user-panel-retry">
-                  <text class="user-panel-warning">车辆加载失败</text>
-                  <button class="user-panel-secondary" @click="loadVehicles">重试</button>
+                <text class="user-panel-note">输入车辆绑定码后添加车辆。车辆详情页可发放或重新生成绑定码。</text>
+                <view class="user-panel-binding-form">
+                  <input v-model="bindingCode" class="user-panel-input" placeholder="输入 24 位车辆绑定码" maxlength="24" />
+                  <button class="user-panel-secondary" :loading="action === 'binding'" :disabled="busy" @click="saveBinding">按绑定码添加</button>
                 </view>
-                <text v-else-if="!vehicles.length" class="user-panel-note">暂无可绑定车辆</text>
-                <template v-else>
-                  <checkbox-group @change="selectedVehicleIds = $event.detail.value">
-                    <label v-for="vehicle in vehicles" :key="vehicle.id" class="user-panel-vehicle user-panel-option">
-                      <checkbox :value="vehicle.id" :checked="selectedVehicleIds.includes(vehicle.id)" :disabled="busy" color="#096a74" />
-                      <view>
-                        <text class="user-panel-vehicle-name">{{ vehicle.name }}</text>
-                        <text class="user-panel-note">{{ vehicle.sn }}</text>
-                      </view>
-                    </label>
-                  </checkbox-group>
-                  <button class="user-panel-secondary" :loading="action === 'binding'" :disabled="busy" @click="saveBinding">保存绑定</button>
-                </template>
+                <text v-if="!user.vehicles?.length" class="user-panel-note">暂无绑定车辆</text>
+                <view v-for="vehicle in user.vehicles" :key="vehicle.id" class="user-panel-vehicle">
+                  <text class="user-panel-vehicle-name">{{ vehicle.name }} · {{ vehicle.sn }}</text>
+                  <text class="user-panel-note">绑定码：{{ vehicle.bindingCode || '未发放' }}</text>
+                  <button class="user-panel-secondary user-panel-warning" :loading="action === `unbind-${vehicle.id}`" :disabled="busy" @click="removeBinding(vehicle)">解除绑定</button>
+                </view>
               </template>
             </view>
 
@@ -106,9 +99,11 @@
               </view>
               <view class="user-panel-section">
                 <text class="user-panel-section-title">余额管理</text>
-                <input v-model="balance" class="user-panel-input" type="digit" placeholder="输入余额（元）" @blur="balance = $event.detail.value" />
+                <input v-model="balanceAmount" class="user-panel-input" type="digit" placeholder="输入充值或扣费金额（元）" @blur="balanceAmount = $event.detail.value" />
                 <view class="user-panel-actions">
-                  <button class="user-panel-secondary" :loading="action === 'balance'" :disabled="busy" @click="saveBalance">保存余额</button>
+                  <button class="user-panel-secondary" :loading="action === 'recharge'" :disabled="busy" @click="changeBalance('recharge')">充值</button>
+                  <button class="user-panel-secondary user-panel-warning" :loading="action === 'deduct'" :disabled="busy" @click="changeBalance('deduct')">扣费</button>
+                  <button class="user-panel-secondary" :loading="action === 'balance'" :disabled="busy" @click="saveBalance">设置余额</button>
                   <button v-if="hasOverdue" class="user-panel-secondary user-panel-warning" :loading="action === 'overdue'" :disabled="busy" @click="confirmClearOverdue">清空欠费</button>
                 </view>
               </view>
@@ -121,14 +116,16 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import {
-  bindUserVehicles,
+  bindUserVehicleByCode,
   clearUserOverdue,
   createUser,
-  fetchAdminVehicles,
+  deductUserBalance,
+  rechargeUserBalance,
   setAdminUserVehicleLease,
   setUserBalance,
+  unbindUserVehicle,
   updateUser
 } from '../../services/adminApi'
 import { adminMoney, adminRole, adminTime, adminUserName } from '../../utils/adminDisplay'
@@ -147,10 +144,8 @@ const roleIndex = ref(0)
 const form = reactive({ username: '', password: '', displayName: '' })
 const password = ref('')
 const balance = ref('')
-const vehicles = ref([])
-const loadingVehicles = ref(false)
-const vehiclesFailed = ref(false)
-const selectedVehicleIds = ref([...(props.user?.vehicle_ids || [])])
+const balanceAmount = ref('')
+const bindingCode = ref('')
 const action = ref('')
 const operationResult = ref('')
 const busy = computed(() => Boolean(action.value) || props.refreshing)
@@ -164,24 +159,8 @@ watch(() => props.user?.balance_cents, (cents) => {
   balance.value = (Number(cents || 0) / 100).toFixed(2)
 }, { immediate: true })
 
-onMounted(() => {
-  if (props.mode === 'edit' && props.user?.role !== 'admin') loadVehicles()
-})
-
 function close() {
   if (!action.value) emit('close')
-}
-
-async function loadVehicles() {
-  loadingVehicles.value = true
-  vehiclesFailed.value = false
-  try {
-    vehicles.value = await fetchAdminVehicles()
-  } catch {
-    vehiclesFailed.value = true
-  } finally {
-    loadingVehicles.value = false
-  }
 }
 
 async function runAction(name, request, successText, failureText) {
@@ -211,10 +190,37 @@ async function submitCreate() {
 }
 
 async function saveBinding() {
+  const code = bindingCode.value.trim().toLowerCase()
+  if (!/^[0-9a-f]{24}$/.test(code)) {
+    uni.showToast({ title: '请输入有效的 24 位绑定码', icon: 'none' })
+    return
+  }
   const result = await runAction(
-    'binding', () => bindUserVehicles(props.user.id, selectedVehicleIds.value), '绑定已保存', '保存失败'
+    'binding', () => bindUserVehicleByCode(props.user.id, code), '车辆已绑定', '绑定失败'
   )
-  if (result) showBillingResult(result)
+  if (result) {
+    bindingCode.value = ''
+    showBillingResult(result)
+    emit('changed')
+  }
+}
+
+async function removeBinding(vehicle) {
+  const confirmed = await new Promise((resolve) => uni.showModal({
+    title: '解除车辆绑定',
+    content: `确定解除 ${vehicle.name || vehicle.sn} 的绑定吗？`,
+    confirmText: '解除',
+    confirmColor: '#b42318',
+    success: ({ confirm }) => resolve(confirm)
+  }))
+  if (!confirmed) return
+  const result = await runAction(
+    `unbind-${vehicle.id}`, () => unbindUserVehicle(props.user.id, vehicle.id), '已解除绑定', '解除失败'
+  )
+  if (result) {
+    showBillingResult(result)
+    emit('changed')
+  }
 }
 
 function leaseDate(vehicle) {
@@ -253,6 +259,21 @@ async function saveBalance() {
     'balance', () => setUserBalance(props.user.id, cents), '余额已保存', '保存失败'
   )
   if (result) showBillingResult(result)
+}
+
+async function changeBalance(direction) {
+  const cents = Math.round(Number(balanceAmount.value) * 100)
+  if (!balanceAmount.value.trim() || !Number.isSafeInteger(cents) || cents <= 0) {
+    uni.showToast({ title: '请输入大于 0 的金额', icon: 'none' })
+    return
+  }
+  const request = direction === 'recharge' ? rechargeUserBalance : deductUserBalance
+  const result = await runAction(direction, () => request(props.user.id, cents), direction === 'recharge' ? '充值成功' : '扣费成功', '操作失败')
+  if (result) {
+    balanceAmount.value = ''
+    if (direction === 'deduct') showBillingResult(result)
+    emit('changed')
+  }
 }
 
 function confirmClearOverdue() {
@@ -323,11 +344,21 @@ function nextBillingText(vehicle) {
 
 .user-panel-heading,
 .user-panel-actions,
+.user-panel-binding-form,
 .user-panel-option,
 .user-panel-retry {
   display: flex;
   align-items: center;
   gap: 12px;
+}
+
+.user-panel-binding-form {
+  align-items: stretch;
+}
+
+.user-panel-binding-form .user-panel-input {
+  flex: 1;
+  min-width: 0;
 }
 
 .user-panel-heading {

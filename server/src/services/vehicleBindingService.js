@@ -1,5 +1,54 @@
 import { httpError } from '../utils/httpError.js'
 
+async function lockBindingUser(connection, customerId, userId) {
+  const [users] = await connection.execute(
+    `SELECT id, role, status FROM users WHERE id = ? AND customer_id = ? LIMIT 1 FOR UPDATE`,
+    [userId, customerId]
+  )
+  if (!users.length) throw httpError(404, '用户不存在或无权管理')
+  if (users[0].role !== 'user' || users[0].status !== 'active') {
+    throw httpError(400, '只能为启用的普通用户绑定车辆')
+  }
+}
+
+export async function bindUserVehicleByCode(connection, customerId, { userId, bindingCode }) {
+  await lockBindingUser(connection, customerId, userId)
+  const [vehicles] = await connection.execute(
+    `SELECT id FROM vehicles WHERE binding_code = ? AND customer_id = ? AND status = 'active' LIMIT 1 FOR UPDATE`,
+    [bindingCode, customerId]
+  )
+  if (!vehicles.length) throw httpError(404, '绑定码无效或已失效')
+  const vehicleId = vehicles[0].id
+  await releaseInactiveVehicleBindings(connection, customerId, [vehicleId])
+  const [bindings] = await connection.execute(
+    `SELECT user_id FROM user_vehicles WHERE vehicle_id = ? FOR UPDATE`,
+    [vehicleId]
+  )
+  if (bindings.length) {
+    if (bindings[0].user_id !== userId) throw httpError(409, '该车辆已被其他用户绑定')
+    return vehicleId
+  }
+  await connection.execute(`INSERT INTO user_vehicles (user_id, vehicle_id) VALUES (?, ?)`, [userId, vehicleId])
+  return vehicleId
+}
+
+export async function unbindUserVehicle(connection, customerId, { userId, vehicleId }) {
+  await lockBindingUser(connection, customerId, userId)
+  await connection.execute(
+    `UPDATE vehicles v
+     JOIN user_vehicles uv ON uv.vehicle_id = v.id AND uv.user_id = ?
+     JOIN henhouses h ON h.id = v.henhouse_id AND h.user_id = uv.user_id AND h.customer_id = ?
+     SET v.henhouse_id = NULL WHERE v.customer_id = ? AND v.id = ?`,
+    [userId, customerId, customerId, vehicleId]
+  )
+  const [result] = await connection.execute(
+    `DELETE uv FROM user_vehicles uv JOIN vehicles v ON v.id = uv.vehicle_id
+     WHERE uv.user_id = ? AND uv.vehicle_id = ? AND v.customer_id = ?`,
+    [userId, vehicleId, customerId]
+  )
+  if (!result.affectedRows) throw httpError(404, '该用户未绑定此车辆')
+}
+
 export async function replaceUserVehicles(connection, customerId, userId, vehicleIds) {
   const [users] = await connection.execute(
     `SELECT id, role, status FROM users WHERE id = ? AND customer_id = ? LIMIT 1`,

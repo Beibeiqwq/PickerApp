@@ -5,6 +5,7 @@ import {
   formatMoney,
   reconcileUserBilling,
   saveVehicleBillingSettings,
+  adjustUserBalance,
   setUserBalance
 } from '../services/billingService.js'
 import { publishVehicleStatusSnapshots } from '../ws/statusHub.js'
@@ -28,6 +29,22 @@ router.post('/users/:userId/balance', asyncHandler(async (req, res) => {
     orderNo,
     billingResult: result
   })
+}))
+
+router.post('/users/:userId/balance/recharge', asyncHandler(async (req, res) => {
+  const amountCents = Number(req.body?.amountCents)
+  if (!Number.isInteger(amountCents) || amountCents <= 0) return res.status(400).json({ message: '充值金额不合法' })
+  const orderNo = await adjustUserBalance(req.user, req.params.userId, amountCents, 'recharge')
+  res.json({ success: true, orderNo })
+}))
+
+router.post('/users/:userId/balance/deduct', asyncHandler(async (req, res) => {
+  const amountCents = Number(req.body?.amountCents)
+  if (!Number.isInteger(amountCents) || amountCents <= 0) return res.status(400).json({ message: '扣费金额不合法' })
+  const orderNo = await adjustUserBalance(req.user, req.params.userId, amountCents, 'deduct')
+  const { vehicleIds, result } = await reconcileUserBilling(req.params.userId, req.user.customer_id)
+  await publishVehicleStatusSnapshots(vehicleIds)
+  res.json({ success: true, orderNo, billingResult: result })
 }))
 
 router.post('/users/:userId/overdue/clear', asyncHandler(async (req, res) => {
