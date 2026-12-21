@@ -25,17 +25,21 @@
   const homeMonitorButton = document.createElement('button');
   homeMonitorButton.className = 'home-entry';
   homeMonitorButton.id = 'homeMonitor';
-  homeMonitorButton.innerHTML = '<span class="hi" style="background:linear-gradient(135deg,#0f9f9a,#33c7bc)"><svg class="ic"><use href="#target"/></svg></span><span class="hx"><b>监控</b><small>整车状态、设备和系统诊断</small></span><span class="hm"><em id="homeMonitorValue">STALE</em><span>总体状态</span></span><svg class="ic chev" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg>';
+  homeMonitorButton.innerHTML = '<span class="hi" style="background:linear-gradient(135deg,#0f9f9a,#33c7bc)"><svg class="ic"><use href="#target"/></svg></span><span class="hx"><b>监控</b><small>整车状态、设备和系统诊断</small></span><span class="hm"><em id="homeMonitorValue">过期</em><span>总体状态</span></span><svg class="ic chev" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg>';
   document.querySelector('#homeRight').appendChild(homeMonitorButton);
 
   const page = document.createElement('section');
   page.id = 'monitorPage';
-  page.innerHTML = '<div class="monitor-shell"><section class="monitor-summary"><h1>小车状态监控</h1><span id="monitorOverall" class="monitor-overall stale">STALE</span><div class="monitor-counts"><span>正常 <b id="monitorOk">0</b></span><span>警告 <b id="monitorWarn">0</b></span><span>错误 <b id="monitorError">0</b></span><span>过期 <b id="monitorStale">0</b></span></div></section><section class="monitor-overview"><div class="monitor-overview-head"><h2>节点总览图</h2><span id="monitorIssueSummary" class="monitor-issue-summary"></span></div><div id="monitorIssues" class="monitor-issues"></div><div id="monitorOverviewGrid" class="monitor-overview-grid"></div></section><div id="monitorGroups" class="monitor-groups"></div><section class="monitor-history"><h2>最近状态变化</h2><div id="monitorHistory" class="monitor-history-list"><div class="monitor-history-empty">暂无状态变化</div></div></section></div>';
+  page.innerHTML = '<div class="monitor-shell"><section class="monitor-summary"><h1>小车状态监控</h1><span id="monitorOverall" class="monitor-overall stale">过期</span><div class="monitor-counts"><span>正常 <b id="monitorOk">0</b></span><span>警告 <b id="monitorWarn">0</b></span><span>错误 <b id="monitorError">0</b></span><span>过期 <b id="monitorStale">0</b></span></div></section><section class="monitor-overview"><div class="monitor-overview-head"><h2>节点总览图</h2><span id="monitorIssueSummary" class="monitor-issue-summary"></span></div><div id="monitorIssues" class="monitor-issues"></div><div id="monitorOverviewGrid" class="monitor-overview-grid"></div></section><div id="monitorGroups" class="monitor-groups"></div><section class="monitor-history"><h2>最近状态变化</h2><div id="monitorHistory" class="monitor-history-list"><div class="monitor-history-empty">暂无状态变化</div></div></section></div>';
   document.body.appendChild(page);
 
   const groupNames = {base: '底盘', arm: '机械臂', weight: '称重', navigation: '导航', task: '任务', graph: 'ROS 图', system: '系统', monitor: '监控'};
-  const levelNames = {0: 'OK', 1: 'WARN', 2: 'ERROR', 3: 'STALE'};
-  const levelClass = level => String(levelNames[Number(level)] || 'STALE').toLowerCase();
+  const levelCodes = {0: 'OK', 1: 'WARN', 2: 'ERROR', 3: 'STALE'};
+  const levelLabels = {OK: '正常', WARN: '警告', ERROR: '错误', STALE: '过期', UNKNOWN: '未知'};
+  const levelCode = level => levelCodes[Number(level)] || 'STALE';
+  const levelClass = level => levelCode(level).toLowerCase();
+  const levelLabel = (level, text) => levelLabels[String(text || levelCode(level)).toUpperCase()] || '未知';
+  window.monitorStatusLabel = value => levelLabels[String(value || 'STALE').toUpperCase()] || '未知';
   const levelPriority = level => ({2: 4, 3: 3, 1: 2, 0: 1}[Number(level)] || 0);
   let history = [];
   let lastItems = new Map();
@@ -93,10 +97,10 @@
     }, {ok: 0, warn: 0, error: 0, stale: 0});
     const highestLevel = items.reduce(
       (level, item) => levelPriority(item.level) > levelPriority(level) ? Number(item.level) : level, 0);
-    const overall = items.length ? (levelNames[highestLevel] || 'STALE') : 'STALE';
-    if ($('homeMonitorValue')) $('homeMonitorValue').textContent = overall;
+    const overall = items.length ? levelCode(highestLevel) : 'STALE';
+    if ($('homeMonitorValue')) $('homeMonitorValue').textContent = levelLabels[overall];
     const overallElement = $('monitorOverall');
-    overallElement.textContent = overall;
+    overallElement.textContent = levelLabels[overall];
     overallElement.className = `monitor-overall ${overall.toLowerCase()}`;
     $('monitorOk').textContent = counts.ok || 0;
     $('monitorWarn').textContent = counts.warn || 0;
@@ -112,7 +116,7 @@
         history.unshift({
           time: now.toLocaleTimeString('zh-CN', {hour12: false}),
           name: displayName,
-          level: item.level_text || levelNames[item.level] || 'STALE',
+          level: levelLabel(item.level, item.level_text),
           cls: levelClass(item.level),
           message: item.message || ''
         });
@@ -149,7 +153,7 @@
         ...device,
         checks,
         level: worst?.level ?? 3,
-        level_text: worst?.level_text || levelNames[worst?.level] || 'STALE',
+        level_text: levelLabel(worst?.level, worst?.level_text),
         message: worst?.message || '',
         _targetId: `monitor-device-${index}`
       };
@@ -169,14 +173,14 @@
     $('monitorIssueSummary').innerHTML = issueItems.length ? `异常节点 <b>${issueItems.length}</b> 项` : '全部节点正常';
     $('monitorIssues').innerHTML = issueItems.map(item => {
       const cls = levelClass(item.level);
-      return `<button type="button" class="monitor-issue ${cls}" data-monitor-target="${item._targetId}"><i class="monitor-status ${cls}"></i><span>${htmlText(cleanName(item))}</span><b>${htmlText(item.level_text || levelNames[item.level] || 'STALE')}</b></button>`;
+      return `<button type="button" class="monitor-issue ${cls}" data-monitor-target="${item._targetId}"><i class="monitor-status ${cls}"></i><span>${htmlText(cleanName(item))}</span><b>${htmlText(levelLabel(item.level, item.level_text))}</b></button>`;
     }).join('');
     const overviewEntries = entries.map(([group, groupItems]) => [group, [...groupItems].sort((a, b) => levelPriority(b.level) - levelPriority(a.level) || cleanName(a).localeCompare(cleanName(b)))]);
     $('monitorOverviewGrid').innerHTML = overviewEntries.map(([group, groupItems]) => {
       const bad = groupItems.some(item => Number(item.level) > 0);
       const nodes = groupItems.map(item => {
         const cls = levelClass(item.level);
-        return `<button type="button" class="monitor-node ${cls}" data-monitor-target="${item._targetId}"><i class="node-status"></i><span class="node-name">${htmlText(cleanName(item))}</span><span class="node-level">${htmlText(item.level_text || levelNames[item.level] || 'STALE')}</span></button>`;
+        return `<button type="button" class="monitor-node ${cls}" data-monitor-target="${item._targetId}"><i class="node-status"></i><span class="node-name">${htmlText(cleanName(item))}</span><span class="node-level">${htmlText(levelLabel(item.level, item.level_text))}</span></button>`;
       }).join('');
       return `<section class="monitor-overview-group ${bad ? 'has-issues' : ''}"><div class="monitor-overview-group-head"><span>${htmlText(groupNames[group] || group)}</span><small>${groupItems.length} 项</small></div><div class="monitor-node-list">${nodes}</div></section>`;
     }).join('') || '<div class="monitor-history-empty">等待监控诊断数据</div>';
@@ -191,9 +195,9 @@
           const age = Number(check.age_sec);
           const ageText = Number.isFinite(age) ? `更新于 ${Math.max(0, age).toFixed(1)} 秒前` : '更新时间未知';
           const values = (check.values || []).map(value => `<span class="monitor-value">${htmlText(value.key)}=<b>${htmlText(value.value)}</b></span>`).join('');
-          return `<div class="monitor-check"><div class="monitor-check-head"><i class="monitor-status ${checkCls}"></i><strong>${htmlText(checkName)}</strong><span class="monitor-overall ${checkCls}">${htmlText(check.level_text || levelNames[check.level] || 'STALE')}</span></div><div class="monitor-check-message">${htmlText(check.message || '')}<span class="monitor-age">${ageText}</span></div>${values ? `<div class="monitor-check-values">${values}</div>` : ''}</div>`;
+          return `<div class="monitor-check"><div class="monitor-check-head"><i class="monitor-status ${checkCls}"></i><strong>${htmlText(checkName)}</strong><span class="monitor-overall ${checkCls}">${htmlText(levelLabel(check.level, check.level_text))}</span></div><div class="monitor-check-message">${htmlText(check.message || '')}<span class="monitor-age">${ageText}</span></div>${values ? `<div class="monitor-check-values">${values}</div>` : ''}</div>`;
         }).join('');
-        return `<article id="${item._targetId}" class="monitor-item"><div class="monitor-item-head"><i class="monitor-status ${cls}"></i><strong>${htmlText(cleanName(item))}</strong><span class="monitor-overall ${cls}" style="margin-left:auto;padding:3px 7px">${htmlText(item.level_text || levelNames[item.level] || 'STALE')}</span></div><div class="monitor-checks">${checks}</div></article>`;
+        return `<article id="${item._targetId}" class="monitor-item"><div class="monitor-item-head"><i class="monitor-status ${cls}"></i><strong>${htmlText(cleanName(item))}</strong><span class="monitor-overall ${cls}" style="margin-left:auto;padding:3px 7px">${htmlText(levelLabel(item.level, item.level_text))}</span></div><div class="monitor-checks">${checks}</div></article>`;
       }).join('');
       const open = monitorGroupsRendered ? monitorOpenGroups.has(group) : bad;
       return `<details class="monitor-group" data-monitor-group="${htmlText(group)}" ${open ? 'open' : ''}><summary><span>${htmlText(groupNames[group] || group)}</span><span class="group-count">${groupItems.length} 项</span></summary><div class="monitor-list">${body}</div></details>`;
