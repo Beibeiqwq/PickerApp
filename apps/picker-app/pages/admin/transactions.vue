@@ -145,8 +145,8 @@ onLoad((options = {}) => {
   refresh()
 })
 
-async function refresh(query = appliedKeyword.value) {
-  if (locked.value) return
+async function refresh(query = appliedKeyword.value, force = false) {
+  if (locked.value && !force) return
   refreshing.value = true
   loadFailed.value = false
   try {
@@ -225,7 +225,7 @@ async function clearTransactions() {
       title: `已清空 ${result.deletedCount || 0} 条，自动备份完成`,
       icon: 'success'
     })
-    await refresh(appliedKeyword.value)
+    await refresh(appliedKeyword.value, true)
   } catch (error) {
     uni.showToast({ title: error.message || '清空失败', icon: 'none' })
   } finally {
