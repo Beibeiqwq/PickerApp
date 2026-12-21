@@ -35,7 +35,9 @@ router.post('/users/:userId/balance/recharge', asyncHandler(async (req, res) => 
   const amountCents = Number(req.body?.amountCents)
   if (!Number.isInteger(amountCents) || amountCents <= 0) return res.status(400).json({ message: '充值金额不合法' })
   const orderNo = await adjustUserBalance(req.user, req.params.userId, amountCents, 'recharge')
-  res.json({ success: true, orderNo })
+  const { vehicleIds, result } = await reconcileUserBilling(req.params.userId, req.user.customer_id)
+  await publishVehicleStatusSnapshots(vehicleIds)
+  res.json({ success: true, orderNo, billingResult: result })
 }))
 
 router.post('/users/:userId/balance/deduct', asyncHandler(async (req, res) => {
