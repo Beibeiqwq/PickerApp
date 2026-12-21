@@ -22,6 +22,8 @@
               >查询</button>
               <button :class="wideWeb ? 'finance-button' : 'ghost-button'" :disabled="locked" @click="resetSearch">重置</button>
               <button v-if="wideWeb" class="finance-button" :disabled="locked" @click="refresh()">刷新</button>
+              <button v-if="wideWeb" class="finance-button" :loading="backingUp" :disabled="locked" @click="backupTransactions">备份流水</button>
+              <button v-if="wideWeb" class="finance-button danger" :loading="clearing" :disabled="locked" @click="confirmClear">清空流水</button>
             </view>
           </view>
         </view>
@@ -72,7 +74,11 @@
           <view class="ux-card">
             <view class="ux-between transaction-heading">
               <text class="ux-section-title">{{ heading }}</text>
-              <button class="mini-button" :loading="refreshing" :disabled="locked" @click="refresh()">刷新</button>
+              <view class="transaction-heading-actions">
+                <button class="mini-button" :loading="refreshing" :disabled="locked" @click="refresh()">刷新</button>
+                <button class="mini-button secondary-mini-button" :loading="backingUp" :disabled="locked" @click="backupTransactions">备份</button>
+                <button class="mini-button danger-mini-button" :loading="clearing" :disabled="locked" @click="confirmClear">清空</button>
+              </view>
             </view>
 
             <view v-if="loadFailed" class="empty" role="alert">账户流水加载失败，请重试</view>
@@ -108,7 +114,11 @@
 import { computed, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import UxShell from '../../components/uxbox/UxShell.vue'
-import { fetchAdminTransactions } from '../../services/adminApi'
+import {
+  backupAdminTransactions,
+  clearAdminTransactions,
+  fetchAdminTransactions
+} from '../../services/adminApi'
 import { useViewport } from '../../stores/viewport'
 import { adminMoney, adminTime } from '../../utils/adminDisplay'
 
@@ -118,12 +128,14 @@ const hasMore = ref(false)
 const refreshing = ref(false)
 const loadingMore = ref(false)
 const loadFailed = ref(false)
+const backingUp = ref(false)
+const clearing = ref(false)
 const userId = ref('')
 const keyword = ref('')
 const appliedKeyword = ref('')
 const heading = computed(() => userId.value ? '该用户的账户流水' : '账户流水')
 const emptyText = computed(() => userId.value ? '该用户暂无匹配的流水记录' : '暂无流水记录')
-const locked = computed(() => refreshing.value || loadingMore.value)
+const locked = computed(() => refreshing.value || loadingMore.value || backingUp.value || clearing.value)
 const { viewport, isSplitView } = useViewport()
 const wideWeb = computed(() => viewport.isH5 && isSplitView.value)
 const typeTone = { recharge: 'green', deduct: 'amber', adjust: 'blue' }
@@ -175,6 +187,50 @@ async function loadMore() {
 async function resetSearch() {
   keyword.value = ''
   await refresh('')
+}
+
+async function backupTransactions() {
+  if (locked.value) return
+  backingUp.value = true
+  try {
+    const result = await backupAdminTransactions(userId.value)
+    uni.showToast({ title: `已备份 ${result.backup?.recordCount || 0} 条流水`, icon: 'success' })
+  } catch (error) {
+    uni.showToast({ title: error.message || '备份失败', icon: 'none' })
+  } finally {
+    backingUp.value = false
+  }
+}
+
+function confirmClear() {
+  if (locked.value) return
+  uni.showModal({
+    title: '确认清空流水',
+    content: userId.value
+      ? '清空该用户的全部流水记录，系统会先自动备份，操作完成后无法恢复。'
+      : '清空当前客户的全部流水记录，系统会先自动备份，操作完成后无法恢复。',
+    confirmText: '备份并清空',
+    confirmColor: '#b42318',
+    success: ({ confirm }) => {
+      if (confirm) clearTransactions()
+    }
+  })
+}
+
+async function clearTransactions() {
+  clearing.value = true
+  try {
+    const result = await clearAdminTransactions(userId.value)
+    uni.showToast({
+      title: `已清空 ${result.deletedCount || 0} 条，自动备份完成`,
+      icon: 'success'
+    })
+    await refresh(appliedKeyword.value)
+  } catch (error) {
+    uni.showToast({ title: error.message || '清空失败', icon: 'none' })
+  } finally {
+    clearing.value = false
+  }
 }
 
 function moneyText(value) {
@@ -274,8 +330,25 @@ function formatTime(value) {
   margin-bottom: 16rpx;
 }
 
+.transaction-heading-actions {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+}
+
 .transaction-heading .ux-section-title {
   margin: 0;
+}
+
+.secondary-mini-button {
+  border: 1rpx solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+}
+
+.danger-mini-button {
+  background: #fff1f2;
+  color: #b42318;
 }
 
 .transaction-row {

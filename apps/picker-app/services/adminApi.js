@@ -36,6 +36,22 @@ export async function fetchAdminTransactions({ limit, offset, q, userId } = {}) 
   }
 }
 
+export function backupAdminTransactions(userId = '') {
+  return request({
+    url: '/api/admin/transactions/backup',
+    method: 'POST',
+    data: userId ? { userId } : {}
+  })
+}
+
+export function clearAdminTransactions(userId = '') {
+  return request({
+    url: '/api/admin/transactions',
+    method: 'DELETE',
+    data: userId ? { userId } : {}
+  })
+}
+
 export async function fetchAdminDeposits({ status, q } = {}) {
   const data = await request({
     url: withParams('/api/admin/deposits', { status, q }),

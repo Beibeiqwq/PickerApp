@@ -1,6 +1,6 @@
 import { Router } from 'express'
 import { authenticate, requireAdmin } from '../middleware/auth.js'
-import { query } from '../db.js'
+import { query, withTransaction } from '../db.js'
 import { asyncHandler } from '../utils/asyncHandler.js'
 import {
   isFeatureEnabled, loadCustomerFeatures, loadDefaultCustomerId, updateCustomerFeature
@@ -12,6 +12,7 @@ import adminUsersRouter from './adminUsers.js'
 import adminVehiclesRouter from './adminVehicles.js'
 import { adminDepositRouter } from './deposits.js'
 import { adminFaultRouter } from './faults.js'
+import { createTransactionBackup } from '../services/transactionBackupService.js'
 
 const router = Router()
 
@@ -165,6 +166,60 @@ router.get('/transactions', asyncHandler(async (req, res) => {
     }
   })
 }))
+
+router.post('/transactions/backup', asyncHandler(async (req, res) => {
+  const userId = normalizeUserId(req.body?.userId)
+  const records = await loadTransactionBackupRows(query, req.user.customer_id, userId)
+  const backup = await createTransactionBackup({
+    customerId: req.user.customer_id,
+    userId,
+    records
+  })
+  res.status(201).json({ backup })
+}))
+
+router.delete('/transactions', asyncHandler(async (req, res) => {
+  const userId = normalizeUserId(req.body?.userId || req.query.userId)
+  const result = await withTransaction(async (connection) => {
+    const records = await loadTransactionBackupRows(connection, req.user.customer_id, userId, true)
+    if (records.length === 0) return { deletedCount: 0, backup: null }
+
+    const backup = await createTransactionBackup({
+      customerId: req.user.customer_id,
+      userId,
+      records
+    })
+    const params = [req.user.customer_id]
+    const userFilter = userId ? ' AND user_id = ?' : ''
+    if (userId) params.push(userId)
+    const [deleteResult] = await connection.execute(
+      `DELETE FROM account_transactions WHERE customer_id = ?${userFilter}`,
+      params
+    )
+    return { deletedCount: Number(deleteResult.affectedRows || 0), backup }
+  })
+  res.json(result)
+}))
+
+function normalizeUserId(value) {
+  return String(value || '').trim()
+}
+
+async function loadTransactionBackupRows(executor, customerId, userId, lockRows = false) {
+  const params = [customerId]
+  const userFilter = userId ? ' AND t.user_id = ?' : ''
+  if (userId) params.push(userId)
+  const sql = `SELECT t.id, t.customer_id, t.user_id, t.order_no, t.type, t.title,
+                      t.amount_cents, t.balance_after_cents, t.remark, t.created_at,
+                      u.username, u.display_name
+               FROM account_transactions t
+               JOIN users u ON u.id = t.user_id AND u.customer_id = t.customer_id
+               WHERE t.customer_id = ?${userFilter}
+               ORDER BY t.created_at DESC, t.id DESC${lockRows ? ' FOR UPDATE' : ''}`
+  if (typeof executor === 'function') return executor(sql, params)
+  const [rows] = await executor.execute(sql, params)
+  return rows
+}
 
 function normalizeLimit(value) {
   const limit = Number.parseInt(value, 10)
