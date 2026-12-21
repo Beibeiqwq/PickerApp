@@ -69,7 +69,9 @@
               <text class="ux-card-title">{{ item.name || item.sn || item.id }}</text>
               <text class="ux-card-desc">{{ item.sn || item.id }}</text>
               <view class="ux-badge-row">
-                <text class="ux-badge">{{ item.online ? '在线' : '离线' }}</text>
+                <text class="ux-badge vehicle-status-badge" :class="vehicleStatusClass(item)">
+                  {{ vehicleStatusText(item) }}
+                </text>
                 <text class="ux-badge">{{ batteryText(item.batteryPercent) }}</text>
               </view>
             </view>
@@ -229,6 +231,20 @@ function moneyText(value) {
 
 function batteryText(value) {
   return typeof value === 'number' ? `${value.toFixed(1)}%` : '-'
+}
+
+function vehicleStatusText(vehicle) {
+  const level = String(vehicle.overallLevel || '').toUpperCase()
+  if (level === 'ERROR') return '故障'
+  if (level === 'WARN') return '告警'
+  return vehicle.online ? '在线' : '离线'
+}
+
+function vehicleStatusClass(vehicle) {
+  const level = String(vehicle.overallLevel || '').toUpperCase()
+  if (level === 'ERROR') return 'error'
+  if (level === 'WARN') return 'warning'
+  return vehicle.online ? 'online' : 'offline'
 }
 
 function goPage(pageId) {
@@ -438,6 +454,26 @@ function goSettings() {
 
 .home-preview-body .ux-badge-row {
   margin-top: 12rpx;
+}
+
+.vehicle-status-badge.online {
+  background: #e8f5ef;
+  color: #087a67;
+}
+
+.vehicle-status-badge.warning {
+  background: #fef4df;
+  color: #815815;
+}
+
+.vehicle-status-badge.error {
+  background: #fceae8;
+  color: #b42318;
+}
+
+.vehicle-status-badge.offline {
+  background: #edf2f7;
+  color: #536377;
 }
 
 .quick-body {
