@@ -1,10 +1,13 @@
 import { Router } from 'express'
 import { query, withTransaction } from '../db.js'
 import { authenticate, requireAdmin } from '../middleware/auth.js'
-import { createPasswordHash, verifyPasswordAsync } from '../utils/password.js'
+import { createPasswordHash } from '../utils/password.js'
 import { asyncHandler } from '../utils/asyncHandler.js'
 import { publishVehicleStatus } from '../ws/statusHub.js'
 import { normalizeStatusPayload } from '../utils/statusNormalizer.js'
+import { validateStatusRouteData } from '../utils/routeMapContract.js'
+import { authenticateVehicleReport, lockReportingVehicle } from '../services/vehicleReportAuth.js'
+import { routeMapStore } from '../services/routeMapStore.js'
 import { createConnectionExecutor, createVehicleAlertMessages } from '../services/messageService.js'
 import {
   createFaultStatusMessages,
@@ -19,34 +22,22 @@ router.post('/report', asyncHandler(async (req, res) => {
     return res.status(400).json({ message: 'vehicleId、authKey、status 必填' })
   }
 
-  const keyRows = await query(
-    `SELECT auth_key_hash, status
-     FROM vehicle_auth_keys
-     WHERE vehicle_id = ?
-     LIMIT 1`,
-    [vehicleId]
-  )
-
-  const key = keyRows[0]
-  if (!key || key.status !== 'active' || !(await verifyPasswordAsync(authKey, key.auth_key_hash))) {
-    return res.status(401).json({ message: '车辆认证失败' })
+  const hash = await authenticateVehicleReport({ vehicleId, authKey })
+  validateStatusRouteData(status)
+  if (status.route_visualization) {
+    const map = await routeMapStore.get(vehicleId, status.route_visualization.map_id)
+    if (map.map.frame_id !== status.route_visualization.frame_id) {
+      return res.status(409).json({ message: '车辆状态 frame_id 与地图不一致' })
+    }
   }
 
   const normalized = await withTransaction(async (connection) => {
     const execute = createConnectionExecutor(connection)
     // Serialize reports and fault changes for this vehicle. Recheck the key after async verification.
-    const [vehicle] = await execute(
-      `SELECT v.id, v.customer_id, v.name, v.sn, v.status
-       FROM vehicles v
-       STRAIGHT_JOIN vehicle_auth_keys k ON k.vehicle_id = v.id
-       WHERE v.id = ? AND k.status = 'active' AND k.auth_key_hash = ?
-       FOR UPDATE`,
-      [vehicleId, key.auth_key_hash]
-    )
-    if (!vehicle) return null
+    const vehicle = await lockReportingVehicle(execute, vehicleId, hash)
 
     const reportedAt = new Date()
-    const snapshot = normalizeStatusPayload(status, { vehicleId, connected: true, updatedAt: reportedAt })
+    const snapshot = normalizeStatusPayload(status, { vehicleId: vehicle.id, connected: true, updatedAt: reportedAt })
     const overallLevel = snapshot.overall?.level || 'UNKNOWN'
     await saveVehicleStatus(execute, vehicle.id, snapshot, overallLevel)
     if (vehicle.status !== 'disabled') {
@@ -55,11 +46,7 @@ router.post('/report', asyncHandler(async (req, res) => {
     await syncFaultAndMessage(execute, vehicle, snapshot, overallLevel)
     return snapshot
   })
-  if (!normalized) {
-    return res.status(401).json({ message: '车辆认证失败' })
-  }
-
-  await publishVehicleStatus(vehicleId, normalized)
+  await publishVehicleStatus(normalized.vehicleId, normalized)
   res.json({ success: true })
 }))
 

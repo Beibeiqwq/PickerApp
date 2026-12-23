@@ -42,6 +42,23 @@ test('服务可用、7 个主臂正常', () => {
   assert.equal(status.arm.peripherals.length, 3)
 })
 
+test('状态转发保留 route_visualization 子对象', () => {
+  const routeVisualization = {
+    schema_version: 1,
+    map_id: 'demo_map_v1',
+    pose_valid: true,
+    frame_id: 'map',
+    x: 1.2,
+    y: 3.4,
+    yaw: 0.5,
+    updated_at: '2026-12-23T08:00:00Z',
+    zone_ids: ['charging_1'],
+    nearest_edge: { edge_id: 12, name: '入口', distance_m: 0.18, projection_x: 1.1, projection_y: 3.3 }
+  }
+  const normalized = normalizeStatusPayload({ route_visualization: routeVisualization }, { vehicleId: 'vehicle-1', connected: true })
+  assert.deepEqual(normalized.route_visualization, routeVisualization)
+})
+
 test('某一个主臂故障', () => {
   const status = normalizeStatusPayload({
     overall: { level: 'OK', text: '系统正常' },

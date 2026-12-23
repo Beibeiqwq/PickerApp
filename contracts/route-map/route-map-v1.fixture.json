@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "map_id": "demo_map_v1",
+  "frame_id": "map",
+  "image": {"mime_type": "image/x-portable-graymap", "data_base64": "UDUKMSAxCjI1NQoA"},
+  "resolution": 0.05,
+  "origin_x": -1,
+  "origin_y": -1,
+  "origin_yaw": 0,
+  "width": 1,
+  "height": 1,
+  "route_nodes": [{
+    "id": 1, "x": 0, "y": 0, "name": "充电入口", "zone": "charging", "color": "#F59E0B",
+    "properties": {"id": 1, "name": "充电入口", "zone": "charging", "node_type": "charging_point"}
+  }],
+  "route_edges": [{
+    "id": 12, "start_id": 1, "end_id": 1, "points": [[0, 0], [1, 0]], "name": "充电区入口线", "zone": "charging", "color": "#F59E0B",
+    "properties": {"id": 12, "startid": 1, "endid": 1, "zone": "charging", "debug_tags": ["入口"]}
+  }],
+  "zones": [{
+    "type": "Feature",
+    "geometry": {"type": "Polygon", "coordinates": [[[0, 0], [1, 0], [1, 1], [0, 0]]]},
+    "properties": {"id": "charging_1", "name": "充电区 A", "zone": "charging", "color": [0.96, 0.62, 0.12], "opacity": 0.28}
+  }]
+}

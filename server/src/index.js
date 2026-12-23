@@ -9,6 +9,7 @@ import vehicleRouter from './routes/vehicles.js'
 import adminRouter from './routes/admin.js'
 import meRouter from './routes/me.js'
 import statusReportRouter from './routes/statusReport.js'
+import { createRouteMapReadRouter, createRouteMapUploadRouter } from './routes/routeMaps.js'
 import businessRouter from './routes/business.js'
 import uploadRouter from './routes/uploads.js'
 import wechatRouter from './routes/wechat.js'
@@ -30,6 +31,7 @@ try {
 const studioGateway = createStudioGateway(studio)
 const uploadRoot = fileURLToPath(new URL('../uploads/', import.meta.url))
 const uploadStaticOptions = {
+  dotfiles: 'ignore',
   maxAge: '30d',
   immutable: true
 }
@@ -40,6 +42,7 @@ app.use(cors({
     : !config.isProduction
 }))
 app.post('/api/vehicle-status/report', runtime.observeStatusReport)
+app.use('/api/vehicle-status', createRouteMapUploadRouter())
 app.use(express.json({ limit: '2mb' }))
 app.use('/uploads', express.static(uploadRoot, uploadStaticOptions))
 app.use('/api/uploads-static', express.static(uploadRoot, uploadStaticOptions))
@@ -55,7 +58,7 @@ app.get('/ready', async (req, res) => {
 
 app.use('/api/auth', authRouter)
 app.use('/api/me', meRouter)
-app.use('/api/vehicles', vehicleRouter)
+app.use('/api/vehicles', createRouteMapReadRouter(), vehicleRouter)
 app.use('/api/admin', studioGateway.api, adminRouter)
 app.use('/api/vehicle-status', statusReportRouter)
 app.use('/api/uploads', uploadRouter)
@@ -65,7 +68,11 @@ app.use('/api', businessRouter)
 app.use(createWebHosting(config.webDistDir))
 
 app.use((err, req, res, next) => {
-  console.error(err)
+  // A body-parser error can include the entire request, including vehicle credentials.
+  if (err.type === 'entity.parse.failed') return res.status(400).json({ message: 'JSON 请求格式无效' })
+  if (err.type === 'entity.too.large') return res.status(413).json({ message: '请求内容超过大小限制' })
+  if (err.type?.startsWith('request.')) console.error(err.type)
+  else console.error(err)
   const statusCode = err.statusCode || err.status || 500
   res.status(statusCode).json({ message: err.message || '服务器错误' })
 })
