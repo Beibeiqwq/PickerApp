@@ -2,6 +2,14 @@ import { STATUS_WS_BASE_URL } from '../config/api'
 import { getToken } from '../stores/session'
 import { fetchVehicleStatus } from './vehicleApi'
 
+export const ROUTE_ZONE_COLORS = Object.freeze({
+  charging: '#F59E0B',
+  receiving: '#2F93EB',
+  unloading: '#D15A5A',
+  picking: '#38AD6B',
+  public: '#8B7AC0'
+})
+
 export function normalizeStatus(raw) {
   const base = createEmptyStatus()
   if (!raw) return base
@@ -21,7 +29,26 @@ export function normalizeStatus(raw) {
       ...(raw.battery || {})
     },
     arm,
-    route
+    route,
+    route_visualization: normalizeRouteVisualization(raw.route_visualization)
+  }
+}
+
+function normalizeRouteVisualization(value) {
+  if (!value || typeof value !== 'object') return createEmptyRouteVisualization()
+  const valid = value.pose_valid === true
+  return {
+    ...createEmptyRouteVisualization(),
+    ...value,
+    schema_version: Number(value.schema_version) || 1,
+    map_id: typeof value.map_id === 'string' ? value.map_id : '',
+    map_version: value.map_version ?? null,
+    pose_valid: valid,
+    x: valid && Number.isFinite(Number(value.x)) ? Number(value.x) : null,
+    y: valid && Number.isFinite(Number(value.y)) ? Number(value.y) : null,
+    yaw: valid && Number.isFinite(Number(value.yaw)) ? Number(value.yaw) : null,
+    zone_ids: valid && Array.isArray(value.zone_ids) ? value.zone_ids.map(String) : [],
+    nearest_edge: valid && value.nearest_edge ? value.nearest_edge : null
   }
 }
 
@@ -172,6 +199,7 @@ export function createEmptyStatus() {
       currentEdgeId: 0,
       rerouted: false
     },
+    route_visualization: createEmptyRouteVisualization(),
     billingStatus: 'normal',
     billingBlocked: false,
     billingReason: '',
@@ -187,6 +215,22 @@ export function createEmptyStatus() {
     depositReason: '',
     depositMessage: '',
     depositRemark: ''
+  }
+}
+
+function createEmptyRouteVisualization() {
+  return {
+    schema_version: 1,
+    map_id: '',
+    map_version: null,
+    pose_valid: false,
+    frame_id: 'map',
+    x: null,
+    y: null,
+    yaw: null,
+    updated_at: '',
+    zone_ids: [],
+    nearest_edge: null
   }
 }
 

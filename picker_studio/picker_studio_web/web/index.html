@@ -750,5 +750,36 @@ const taskModeButton=document.createElement('button');taskModeButton.id='modeTas
   render();setInterval(render,1000);
 })();
 </script>
+<script>
+// PickerApp/ROS route-map v1 visual semantics. This layer only consumes the
+// route and Zone data already produced by the vehicle and never computes it.
+const routeContractColors={charging:'#F59E0B',receiving:'#2F93EB',unloading:'#D15A5A',picking:'#38AD6B',public:'#8B7AC0'};
+const routeContractColor=item=>routeContractColors[item?.zone||item?.properties?.zone]||'#526478';
+const routeContractDraw=draw;
+draw=function(c,ctx,dark){
+  routeContractDraw(c,ctx,dark);
+  if(dark||mode==='mapping'||!routeVisible())return;
+  const rv=state.route_visualization;
+  if(rv?.map_id&&state.map_id&&rv.map_id!==state.map_id)return;
+  const zoneFeatures=Array.isArray(state.zones)?state.zones:[];
+  for(const zone of zoneFeatures){
+    const ring=zone.geometry?.coordinates?.[0];
+    if(!Array.isArray(ring)||ring.length<3)continue;
+    ctx.save();ctx.globalAlpha=Number.isFinite(Number(zone.properties?.opacity))?Number(zone.properties.opacity):.28;ctx.fillStyle=routeContractColor(zone);ctx.beginPath();
+    ring.forEach((point,index)=>{const q=wscr(+point[0],+point[1],c);if(index===0)ctx.moveTo(q[0],q[1]);else ctx.lineTo(q[0],q[1])});ctx.closePath();ctx.fill();ctx.restore();
+  }
+  const nearest=rv?.nearest_edge?.edge_id;
+  for(const edge of routeEdges){
+    const points=edge.points||[];if(points.length<2)continue;
+    ctx.save();ctx.strokeStyle=String(edge.id)===String(nearest)?'#111827':routeContractColor(edge);ctx.lineWidth=String(edge.id)===String(nearest)?Math.max(4,view.scale*.07):Math.max(2.5,view.scale*.045);ctx.beginPath();
+    points.forEach((point,index)=>{const q=wscr(+point[0],+point[1],c);if(index===0)ctx.moveTo(q[0],q[1]);else ctx.lineTo(q[0],q[1])});ctx.stroke();ctx.restore();
+  }
+  for(const node of routeNodes){
+    const q=wscr(+node.x,+node.y,c);ctx.save();ctx.fillStyle=routeContractColor(node);ctx.beginPath();ctx.arc(q[0],q[1],Math.max(5,view.scale*.06),0,Math.PI*2);ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.stroke();
+    const label=node.name||node.properties?.label||node.properties?.node_type||String(node.id);ctx.font='600 12px sans-serif';ctx.lineWidth=3;ctx.strokeStyle='#fff';ctx.strokeText(label,q[0]+9,q[1]-9);ctx.fillStyle=routeContractColor(node);ctx.fillText(label,q[0]+9,q[1]-9);ctx.restore();
+  }
+};
+drawAll();
+</script>
 </body>
 </html>

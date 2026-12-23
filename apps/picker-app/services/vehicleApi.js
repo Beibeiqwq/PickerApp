@@ -34,6 +34,47 @@ export async function fetchVehicleStatus(vehicleId) {
   return data.data
 }
 
+export async function fetchVehicleRouteMap(vehicleId, mapId) {
+  return request({
+    url: '/api/vehicles/' + encodeURIComponent(vehicleId) + '/route-maps/' + encodeURIComponent(mapId),
+    method: 'GET'
+  })
+}
+
+export async function fetchVehicleRouteMapImage(vehicleId, mapId) {
+  const { API_BASE_URL } = await import('../config/api')
+  const { getToken } = await import('../stores/session')
+  return new Promise((resolve, reject) => {
+    uni.request({
+      url: API_BASE_URL + '/api/vehicles/' + encodeURIComponent(vehicleId) + '/route-maps/' + encodeURIComponent(mapId) + '/image',
+      method: 'GET',
+      responseType: 'arraybuffer',
+      header: { Authorization: 'Bearer ' + getToken() },
+      success: (res) => {
+        if (res.statusCode < 200 || res.statusCode >= 300) {
+          const error = new Error(res.data?.message || '地图图片加载失败')
+          error.statusCode = res.statusCode
+          reject(error)
+          return
+        }
+        const base64 = typeof uni.arrayBufferToBase64 === 'function'
+          ? uni.arrayBufferToBase64(res.data)
+          : browserBase64(res.data)
+        resolve('data:image/png;base64,' + base64)
+      },
+      fail: reject
+    })
+  })
+}
+
+function browserBase64(buffer) {
+  if (typeof btoa !== 'function') throw new Error('当前平台无法解码地图图片')
+  const bytes = new Uint8Array(buffer)
+  let binary = ''
+  bytes.forEach((byte) => { binary += String.fromCharCode(byte) })
+  return btoa(binary)
+}
+
 export async function bindVehicleByCode(bindingCode, leaseExpiresAt) {
   const data = { bindingCode }
   if (leaseExpiresAt !== undefined) {

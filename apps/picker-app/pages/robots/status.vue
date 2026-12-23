@@ -11,6 +11,7 @@
       </view>
 
       <template v-else>
+        <RouteMiniMap :vehicle-id="vehicleId" :status="status" :stream-connected="streamConnected" />
         <view class="ux-split-layout">
           <view class="ux-split-panel">
             <view class="status-hero" :class="overallTone">
@@ -143,6 +144,7 @@ import { computed, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import UxShell from '../../components/uxbox/UxShell.vue'
 import UxIcon from '../../components/uxbox/UxIcon.vue'
+import RouteMiniMap from '../../components/route-map/RouteMiniMap.vue'
 import { getUxRoute } from '../../data/uxbox'
 import { useVehicleStatus } from '../../composables/useVehicleStatus'
 import {
