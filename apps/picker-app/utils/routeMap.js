@@ -13,14 +13,7 @@ export function mapWorldBounds(map, rotateForLandscape = false) {
   map.route_nodes.forEach((node) => points.push([node.x, node.y]))
   map.route_edges.forEach((edge) => edge.points.forEach((point) => points.push(point)))
   map.zones.forEach((feature) => feature.geometry.coordinates.forEach((ring) => ring.forEach((point) => points.push(point))))
-  const imageWidth = map.width * map.resolution
-  const imageHeight = map.height * map.resolution
-  const cos = Math.cos(map.origin_yaw)
-  const sin = Math.sin(map.origin_yaw)
-  const imageCorners = [[0, 0], [imageWidth, 0], [0, imageHeight], [imageWidth, imageHeight]]
-  imageCorners.forEach(([x, y]) => {
-    points.push([map.origin_x + cos * x - sin * y, map.origin_y + sin * x + cos * y])
-  })
+  if (points.length === 0) points.push(...mapImageCorners(map))
   return points.reduce((bounds, point) => {
     const [x, y] = mapPointInView(map, point, rotateForLandscape)
     return {
@@ -34,10 +27,20 @@ export function mapWorldBounds(map, rotateForLandscape = false) {
 
 export function createMapProjection(map, viewport) {
   const rotateForLandscape = viewport.width > viewport.height && map.height > map.width
-  const bounds = mapWorldBounds(map, rotateForLandscape)
-  const width = Math.max(1, bounds.maxX - bounds.minX)
-  const height = Math.max(1, bounds.maxY - bounds.minY)
-  const padding = Math.min(28, viewport.width * 0.06, viewport.height * 0.06)
+  const routeBounds = mapWorldBounds(map, rotateForLandscape)
+  const routeWidth = Math.max(1, routeBounds.maxX - routeBounds.minX)
+  const routeHeight = Math.max(1, routeBounds.maxY - routeBounds.minY)
+  const mapPaddingX = Math.max(0.5, routeWidth * 0.08)
+  const mapPaddingY = Math.max(0.5, routeHeight * 0.08)
+  const bounds = {
+    minX: routeBounds.minX - mapPaddingX,
+    minY: routeBounds.minY - mapPaddingY,
+    maxX: routeBounds.maxX + mapPaddingX,
+    maxY: routeBounds.maxY + mapPaddingY
+  }
+  const width = bounds.maxX - bounds.minX
+  const height = bounds.maxY - bounds.minY
+  const padding = Math.min(24, viewport.width * 0.035, viewport.height * 0.07)
   const scale = Math.min(
     Math.max(1, viewport.width - padding * 2) / width,
     Math.max(1, viewport.height - padding * 2) / height
@@ -49,6 +52,17 @@ export function createMapProjection(map, viewport) {
     offsetX: (viewport.width - width * scale) / 2,
     offsetY: (viewport.height - height * scale) / 2
   }
+}
+
+function mapImageCorners(map) {
+  const width = map.width * map.resolution
+  const height = map.height * map.resolution
+  const cos = Math.cos(map.origin_yaw)
+  const sin = Math.sin(map.origin_yaw)
+  return [[0, 0], [width, 0], [0, height], [width, height]].map(([x, y]) => [
+    map.origin_x + cos * x - sin * y,
+    map.origin_y + sin * x + cos * y
+  ])
 }
 
 export function projectMapPoint(map, point, viewport, projection = createMapProjection(map, viewport)) {

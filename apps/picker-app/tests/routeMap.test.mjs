@@ -22,7 +22,35 @@ test('route projection uses map origin and yaw', () => {
   const point = projectMapPoint(map, [10, 20], viewport)
   assert.ok(point.x >= 0 && point.x <= 100)
   assert.ok(point.y >= 0 && point.y <= 100)
-  assert.ok(mapWorldBounds(map).maxX > mapWorldBounds(map).minX)
+  assert.equal(mapWorldBounds(map).maxX - mapWorldBounds(map).minX, 1)
+})
+
+test('route projection crops unused occupancy-map area and frames the road network', () => {
+  const warehouseMap = {
+    ...map,
+    origin_x: -35.1,
+    origin_y: -3.15,
+    origin_yaw: 0,
+    width: 1077,
+    height: 1535,
+    resolution: 0.05,
+    route_nodes: [
+      { id: 1, x: 3, y: 0 },
+      { id: 2, x: -10, y: 30 },
+      { id: 3, x: -22, y: 66 }
+    ],
+    route_edges: [{ start_id: 1, end_id: 3, points: [[3, 0], [-22, 66]] }],
+    zones: []
+  }
+  const viewport = { width: 1000, height: 400 }
+  const routeBounds = mapWorldBounds(warehouseMap, true)
+  const projection = createMapProjection(warehouseMap, viewport)
+  const routeWidthOnScreen = (routeBounds.maxX - routeBounds.minX) * projection.scale
+  const routeHeightOnScreen = (routeBounds.maxY - routeBounds.minY) * projection.scale
+
+  assert.equal(projection.rotateForLandscape, true)
+  assert.ok(routeWidthOnScreen / viewport.width > 0.7)
+  assert.ok(routeHeightOnScreen / viewport.height > 0.7)
 })
 
 test('map raster and route points stay aligned when the map has a yaw', () => {

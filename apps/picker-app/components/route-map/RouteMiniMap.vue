@@ -131,7 +131,7 @@ function draw() {
   const currentMap = map.value
   const viewport = { width: canvasWidth.value, height: canvasHeight.value }
   const projection = createMapProjection(currentMap, viewport)
-  const markerScale = Math.max(0.8, Math.min(2, viewport.width / 640))
+  const markerScale = Math.max(0.75, Math.min(1, viewport.width / 1100))
   const labelNodeIds = routeLabelNodeIds(currentMap)
   const labelPositions = []
   canvas.setFillStyle('#F5F7FA')
@@ -175,14 +175,14 @@ function drawEdge(edge, viewport, projection, markerScale, highlighted) {
     else canvas.lineTo(point.x, point.y)
   })
   canvas.setStrokeStyle(highlighted ? '#111827' : routeItemColor(edge))
-  canvas.setLineWidth((highlighted ? 5 : 3) * markerScale)
+  canvas.setLineWidth((highlighted ? 3.5 : 2) * markerScale)
   canvas.stroke()
 }
 
 function drawNode(node, viewport, projection, markerScale, labelNodeIds, labelPositions) {
   const point = projectMapPoint(map.value, [node.x, node.y], viewport, projection)
   canvas.beginPath()
-  canvas.arc(point.x, point.y, 5 * markerScale, 0, Math.PI * 2)
+  canvas.arc(point.x, point.y, 3.5 * markerScale, 0, Math.PI * 2)
   canvas.setFillStyle(routeItemColor(node))
   canvas.fill()
   const overlapsLabel = labelPositions.some((label) =>
@@ -190,7 +190,7 @@ function drawNode(node, viewport, projection, markerScale, labelNodeIds, labelPo
   if (node.name && labelNodeIds.has(String(node.id)) && !overlapsLabel) {
     labelPositions.push(point)
     canvas.setFillStyle(DEFAULT_ROUTE_COLOR)
-    canvas.setFontSize(11 * markerScale)
+    canvas.setFontSize(12 * markerScale)
     canvas.fillText(node.name, point.x + 7 * markerScale, point.y - 7 * markerScale)
   }
 }
@@ -204,10 +204,10 @@ function drawVehicle(viewport, projection, markerScale) {
   canvas.translate(point.x, point.y)
   canvas.rotate(angle)
   canvas.beginPath()
-  canvas.moveTo(0, -12 * markerScale)
-  canvas.lineTo(8 * markerScale, 9 * markerScale)
-  canvas.lineTo(0, 5 * markerScale)
-  canvas.lineTo(-8 * markerScale, 9 * markerScale)
+  canvas.moveTo(0, -10 * markerScale)
+  canvas.lineTo(7 * markerScale, 8 * markerScale)
+  canvas.lineTo(0, 4.5 * markerScale)
+  canvas.lineTo(-7 * markerScale, 8 * markerScale)
   canvas.closePath()
   canvas.setFillStyle('#E54545')
   canvas.fill()
