@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { mapWorldBounds, projectMapPoint, routeItemZone, zoneColor } from '../utils/routeMap.js'
+import { createMapProjection, mapImageTopLeft, mapWorldBounds, projectMapPoint, routeItemZone, routeLabelNodeIds, zoneColor } from '../utils/routeMap.js'
 
 const fixture = JSON.parse(await readFile(new URL('../../../contracts/route-map/route-map-v1.fixture.json', import.meta.url)))
 
@@ -18,10 +18,59 @@ const map = {
 }
 
 test('route projection uses map origin and yaw', () => {
-  const point = projectMapPoint(map, [10, 20], { width: 100, height: 100 })
+  const viewport = { width: 100, height: 100 }
+  const point = projectMapPoint(map, [10, 20], viewport)
   assert.ok(point.x >= 0 && point.x <= 100)
   assert.ok(point.y >= 0 && point.y <= 100)
   assert.ok(mapWorldBounds(map).maxX > mapWorldBounds(map).minX)
+})
+
+test('map raster and route points stay aligned when the map has a yaw', () => {
+  const viewport = { width: 300, height: 200 }
+  const projection = createMapProjection(map, viewport)
+  const topLeft = projectMapPoint(map, mapImageTopLeft(map), viewport, projection)
+  const topRight = projectMapPoint(map, [0, 30], viewport, projection)
+  const bottomLeft = projectMapPoint(map, [10, 20], viewport, projection)
+
+  assert.equal(projection.rotateForLandscape, false)
+  assert.ok(topRight.x > topLeft.x)
+  assert.ok(Math.abs(topRight.y - topLeft.y) < 1e-9)
+  assert.ok(Math.abs(bottomLeft.x - topLeft.x) < 1e-9)
+  assert.ok(bottomLeft.y > topLeft.y)
+})
+
+test('portrait maps rotate to use a landscape viewport', () => {
+  const portraitMap = {
+    ...map,
+    origin_yaw: 0,
+    width: 2,
+    height: 10
+  }
+  const viewport = { width: 300, height: 200 }
+  const projection = createMapProjection(portraitMap, viewport)
+  const topLeft = projectMapPoint(portraitMap, mapImageTopLeft(portraitMap), viewport, projection)
+  const topRight = projectMapPoint(portraitMap, [12, 30], viewport, projection)
+  const bottomLeft = projectMapPoint(portraitMap, [0, 0], viewport, projection)
+
+  assert.equal(projection.rotateForLandscape, true)
+  assert.ok(bottomLeft.x < topLeft.x)
+  assert.ok(Math.abs(topLeft.x - topRight.x) < 1e-9)
+  assert.ok(topRight.y > topLeft.y)
+})
+
+test('route labels keep endpoints and junctions while hiding pass-through nodes', () => {
+  const labelMap = {
+    route_nodes: [1, 2, 3, 4, 5, 6].map((id) => ({ id })),
+    route_edges: [
+      { start_id: 1, end_id: 2 },
+      { start_id: 2, end_id: 3 },
+      { start_id: 2, end_id: 4 },
+      { start_id: 3, end_id: 5 },
+      { start_id: 5, end_id: 6 }
+    ]
+  }
+
+  assert.deepEqual([...routeLabelNodeIds(labelMap)], ['1', '2', '4', '6'])
 })
 
 test('shared fixture has the fields consumed by the map renderer', () => {

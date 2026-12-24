@@ -4,7 +4,7 @@
       <text class="ux-section-title">路网 Debug</text>
       <text class="route-map-state" :class="stateTone">{{ stateText }}</text>
     </view>
-    <canvas v-if="hasMap" canvas-id="route-mini-map" id="route-mini-map" class="route-map-canvas" width="640" :height="canvasHeight" :style="{ height: canvasHeight + 'px' }"></canvas>
+    <canvas v-if="hasMap" canvas-id="route-mini-map" id="route-mini-map" class="route-map-canvas" :width="canvasWidth" :height="canvasHeight" :style="{ height: canvasHeight + 'px' }"></canvas>
     <view v-else class="route-map-empty">{{ stateText }}</view>
     <view class="route-map-legend">
       <view v-for="item in legend" :key="item.label" class="route-map-legend-item">
@@ -25,7 +25,7 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { fetchVehicleRouteMap, fetchVehicleRouteMapImage } from '../../services/vehicleApi'
 import { ROUTE_ZONE_COLORS } from '../../services/statusApi'
-import { mapWorldBounds, projectMapPoint, routeItemColor, routeItemZone, zoneColor, DEFAULT_ROUTE_COLOR } from '../../utils/routeMap'
+import { createMapProjection, mapImageTopLeft, projectMapPoint, routeItemColor, routeItemZone, routeLabelNodeIds, zoneColor, DEFAULT_ROUTE_COLOR } from '../../utils/routeMap'
 
 const props = defineProps({
   vehicleId: { type: String, required: true },
@@ -36,9 +36,11 @@ const props = defineProps({
 const map = ref(null)
 const mapImage = ref('')
 const loading = ref(false)
-const canvasHeight = 260
+const canvasWidth = ref(640)
+const canvasHeight = computed(() => Math.max(360, Math.min(560, Math.round(canvasWidth.value * 0.4))))
 let canvas = null
 let requestVersion = 0
+let resizeHandler = null
 
 const visualization = computed(() => props.status.route_visualization || {})
 const hasMap = computed(() => Boolean(map.value && visualization.value.map_id && map.value.map_id === visualization.value.map_id))
@@ -76,9 +78,17 @@ const zoneLabels = { charging: '充电区', receiving: '接收区', unloading: '
 const legend = computed(() => Object.entries(ROUTE_ZONE_COLORS).map(([key, color]) => ({ label: zoneLabels[key] || key, color })))
 
 watch(() => visualization.value.map_id, loadMap, { immediate: true })
-watch(() => [props.status.route_visualization, map.value], draw, { deep: true })
-onMounted(() => { canvas = uni.createCanvasContext('route-mini-map'); nextTick(draw) })
-onUnmounted(() => { requestVersion += 1 })
+watch(() => [props.status.route_visualization, map.value], () => nextTick(measureCanvas), { deep: true })
+onMounted(() => {
+  canvas = uni.createCanvasContext('route-mini-map')
+  resizeHandler = () => nextTick(measureCanvas)
+  if (typeof window !== 'undefined') window.addEventListener('resize', resizeHandler)
+  nextTick(measureCanvas)
+})
+onUnmounted(() => {
+  requestVersion += 1
+  if (resizeHandler && typeof window !== 'undefined') window.removeEventListener('resize', resizeHandler)
+})
 
 async function loadMap(mapId) {
   requestVersion += 1
@@ -102,42 +112,54 @@ async function loadMap(mapId) {
   }
 }
 
+function measureCanvas() {
+  if (!hasMap.value) return
+  uni.createSelectorQuery().select('#route-mini-map').boundingClientRect((rect) => {
+    if (!rect?.width) return
+    const width = Math.max(1, Math.round(rect.width))
+    if (canvasWidth.value !== width) {
+      canvasWidth.value = width
+      nextTick(draw)
+      return
+    }
+    draw()
+  }).exec()
+}
+
 function draw() {
   if (!canvas || !hasMap.value) return
   const currentMap = map.value
-  const viewport = { width: 640, height: canvasHeight }
-  const bounds = mapWorldBounds(currentMap)
+  const viewport = { width: canvasWidth.value, height: canvasHeight.value }
+  const projection = createMapProjection(currentMap, viewport)
+  const markerScale = Math.max(0.8, Math.min(2, viewport.width / 640))
+  const labelNodeIds = routeLabelNodeIds(currentMap)
+  const labelPositions = []
   canvas.setFillStyle('#F5F7FA')
   canvas.fillRect(0, 0, viewport.width, viewport.height)
-  drawImage(currentMap, bounds, viewport)
-  currentMap.zones.forEach((zone) => drawZone(zone, bounds, viewport))
-  currentMap.route_edges.forEach((edge) => drawEdge(edge, bounds, viewport, String(edge.id) === String(visualization.value.nearest_edge?.edge_id)))
-  currentMap.route_nodes.forEach((node) => drawNode(node, bounds, viewport))
-  drawVehicle(bounds, viewport)
+  drawImage(currentMap, viewport, projection)
+  currentMap.zones.forEach((zone) => drawZone(zone, viewport, projection))
+  currentMap.route_edges.forEach((edge) => drawEdge(edge, viewport, projection, markerScale, String(edge.id) === String(visualization.value.nearest_edge?.edge_id)))
+  currentMap.route_nodes.forEach((node) => drawNode(node, viewport, projection, markerScale, labelNodeIds, labelPositions))
+  drawVehicle(viewport, projection, markerScale)
   canvas.draw()
 }
 
-function drawImage(currentMap, bounds, viewport) {
+function drawImage(currentMap, viewport, projection) {
   if (!mapImage.value || typeof canvas.drawImage !== 'function') return
-  const origin = projectMapPoint(currentMap, [currentMap.origin_x, currentMap.origin_y], viewport, bounds)
-  const axis = projectMapPoint(currentMap, [
-    currentMap.origin_x + Math.cos(currentMap.origin_yaw) * currentMap.resolution,
-    currentMap.origin_y + Math.sin(currentMap.origin_yaw) * currentMap.resolution
-  ], viewport, bounds)
-  const scale = Math.hypot(axis.x - origin.x, axis.y - origin.y) / currentMap.resolution
+  const origin = projectMapPoint(currentMap, mapImageTopLeft(currentMap), viewport, projection)
   canvas.save()
   canvas.translate(origin.x, origin.y)
-  canvas.rotate(-currentMap.origin_yaw)
-  canvas.scale(scale, -scale)
+  if (projection.rotateForLandscape) canvas.rotate(Math.PI / 2)
+  canvas.scale(projection.scale, projection.scale)
   canvas.drawImage(mapImage.value, 0, 0, currentMap.width * currentMap.resolution, currentMap.height * currentMap.resolution)
   canvas.restore()
 }
 
-function drawZone(zone, bounds, viewport) {
+function drawZone(zone, viewport, projection) {
   const ring = zone.geometry.coordinates[0]
   canvas.beginPath()
   ring.forEach(([x, y], index) => {
-    const point = projectMapPoint(map.value, [x, y], viewport, bounds)
+    const point = projectMapPoint(map.value, [x, y], viewport, projection)
     if (index === 0) canvas.moveTo(point.x, point.y)
     else canvas.lineTo(point.x, point.y)
   })
@@ -145,44 +167,47 @@ function drawZone(zone, bounds, viewport) {
   canvas.fill()
 }
 
-function drawEdge(edge, bounds, viewport, highlighted) {
+function drawEdge(edge, viewport, projection, markerScale, highlighted) {
   canvas.beginPath()
   edge.points.forEach(([x, y], index) => {
-    const point = projectMapPoint(map.value, [x, y], viewport, bounds)
+    const point = projectMapPoint(map.value, [x, y], viewport, projection)
     if (index === 0) canvas.moveTo(point.x, point.y)
     else canvas.lineTo(point.x, point.y)
   })
   canvas.setStrokeStyle(highlighted ? '#111827' : routeItemColor(edge))
-  canvas.setLineWidth(highlighted ? 5 : 3)
+  canvas.setLineWidth((highlighted ? 5 : 3) * markerScale)
   canvas.stroke()
 }
 
-function drawNode(node, bounds, viewport) {
-  const point = projectMapPoint(map.value, [node.x, node.y], viewport, bounds)
+function drawNode(node, viewport, projection, markerScale, labelNodeIds, labelPositions) {
+  const point = projectMapPoint(map.value, [node.x, node.y], viewport, projection)
   canvas.beginPath()
-  canvas.arc(point.x, point.y, 5, 0, Math.PI * 2)
+  canvas.arc(point.x, point.y, 5 * markerScale, 0, Math.PI * 2)
   canvas.setFillStyle(routeItemColor(node))
   canvas.fill()
-  if (node.name) {
+  const overlapsLabel = labelPositions.some((label) =>
+    Math.hypot(label.x - point.x, label.y - point.y) < 52 * markerScale)
+  if (node.name && labelNodeIds.has(String(node.id)) && !overlapsLabel) {
+    labelPositions.push(point)
     canvas.setFillStyle(DEFAULT_ROUTE_COLOR)
-    canvas.setFontSize(11)
-    canvas.fillText(node.name, point.x + 7, point.y - 7)
+    canvas.setFontSize(11 * markerScale)
+    canvas.fillText(node.name, point.x + 7 * markerScale, point.y - 7 * markerScale)
   }
 }
 
-function drawVehicle(bounds, viewport) {
+function drawVehicle(viewport, projection, markerScale) {
   const pose = visualization.value
   if (isExpired.value || !pose.pose_valid || !Number.isFinite(Number(pose.x))) return
-  const point = projectMapPoint(map.value, [pose.x, pose.y], viewport, bounds)
+  const point = projectMapPoint(map.value, [pose.x, pose.y], viewport, projection)
   const angle = -Number(pose.yaw || 0) + Math.PI / 2
   canvas.save()
   canvas.translate(point.x, point.y)
   canvas.rotate(angle)
   canvas.beginPath()
-  canvas.moveTo(0, -12)
-  canvas.lineTo(8, 9)
-  canvas.lineTo(0, 5)
-  canvas.lineTo(-8, 9)
+  canvas.moveTo(0, -12 * markerScale)
+  canvas.lineTo(8 * markerScale, 9 * markerScale)
+  canvas.lineTo(0, 5 * markerScale)
+  canvas.lineTo(-8 * markerScale, 9 * markerScale)
   canvas.closePath()
   canvas.setFillStyle('#E54545')
   canvas.fill()
@@ -206,5 +231,9 @@ function toRgba(hex, opacity) {
 .route-map-legend-item { display: flex; align-items: center; gap: 6rpx; }
 .route-map-swatch { width: 18rpx; height: 18rpx; border-radius: 50%; }
 .route-map-vehicle-swatch { background: #E54545; }
-.route-map-details { display: flex; flex-direction: column; gap: 6rpx; margin-top: 16rpx; color: #475467; font-size: 24rpx; }
+.route-map-details { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16rpx; margin-top: 16rpx; color: #475467; font-size: 24rpx; }
+.route-map-details text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 640px) {
+  .route-map-details { grid-template-columns: 1fr; gap: 8rpx; }
+}
 </style>
