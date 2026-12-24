@@ -103,20 +103,22 @@ const legend = computed(() => Object.entries(ROUTE_ZONE_COLORS).map(([key, color
 watch(() => visualization.value.map_id, loadMap, { immediate: true })
 watch(() => [props.status.route_visualization, map.value, mapImage.value], () => nextTick(redrawMap), { deep: true })
 // #ifdef H5
-watch(mapSurface, async (surface) => {
+watch(mapSurface, async (surfaceView) => {
+  const surface = surfaceView?.$el
   surfaceResizeObserver?.disconnect()
   viewportController?.dispose()
   viewportController = null
   if (surface) {
     const measure = () => {
+      if (mapSurface.value !== surfaceView) return
       const width = Math.max(1, Math.round(surface.getBoundingClientRect().width))
       if (canvasWidth.value !== width) canvasWidth.value = width
     }
-    surfaceResizeObserver = new ResizeObserver(measure)
+    surfaceResizeObserver = new ResizeObserver(() => requestAnimationFrame(measure))
     surfaceResizeObserver.observe(surface)
     measure()
     await nextTick()
-    if (mapSurface.value === surface) viewportController = mountRouteMapViewport(surface, drawRouteMap)
+    if (mapSurface.value === surfaceView) viewportController = mountRouteMapViewport(surface, drawRouteMap)
   }
 }, { flush: 'post' })
 // #endif
@@ -176,7 +178,7 @@ function decodeMapImage(source) {
   })
 }
 
-function drawRouteMap(context, viewport, camera) {
+function drawRouteMap({ canvas: context, viewport, camera }) {
   canvas = createCanvasAdapter(context)
   draw(viewport, camera)
 }
