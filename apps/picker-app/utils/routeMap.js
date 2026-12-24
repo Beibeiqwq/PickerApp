@@ -7,6 +7,7 @@ export const ZONE_COLORS = Object.freeze({
 })
 
 export const DEFAULT_ROUTE_COLOR = '#526478'
+export const FIT_ROUTE_CAMERA = Object.freeze({ zoom: 1, panX: 0, panY: 0 })
 
 export function mapWorldBounds(map, rotateForLandscape = false) {
   const points = []
@@ -25,7 +26,7 @@ export function mapWorldBounds(map, rotateForLandscape = false) {
   }, { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity })
 }
 
-export function createMapProjection(map, viewport) {
+export function createMapProjection(map, viewport, camera = FIT_ROUTE_CAMERA) {
   const rotateForLandscape = viewport.width > viewport.height && map.height > map.width
   const routeBounds = mapWorldBounds(map, rotateForLandscape)
   const routeWidth = Math.max(1, routeBounds.maxX - routeBounds.minX)
@@ -50,36 +51,62 @@ export function createMapProjection(map, viewport) {
     rotateForLandscape,
     scale,
     offsetX: (viewport.width - width * scale) / 2,
-    offsetY: (viewport.height - height * scale) / 2
+    offsetY: (viewport.height - height * scale) / 2,
+    zoom: camera.zoom ?? 1,
+    panX: camera.panX ?? 0,
+    panY: camera.panY ?? 0
   }
 }
 
 function mapImageCorners(map) {
-  const width = map.width * map.resolution
-  const height = map.height * map.resolution
-  const cos = Math.cos(map.origin_yaw)
-  const sin = Math.sin(map.origin_yaw)
-  return [[0, 0], [width, 0], [0, height], [width, height]].map(([x, y]) => [
-    map.origin_x + cos * x - sin * y,
-    map.origin_y + sin * x + cos * y
-  ])
+  return [[0, 0], [map.width, 0], [0, map.height], [map.width, map.height]]
+    .map(([x, y]) => mapImagePoint(map, x, y))
 }
 
 export function projectMapPoint(map, point, viewport, projection = createMapProjection(map, viewport)) {
   const [x, y] = mapPointInView(map, point, projection.rotateForLandscape)
+  const centerX = viewport.width / 2
+  const centerY = viewport.height / 2
+  const fittedX = projection.offsetX + (x - projection.bounds.minX) * projection.scale
+  const fittedY = viewport.height - projection.offsetY - (y - projection.bounds.minY) * projection.scale
   return {
-    x: projection.offsetX + (x - projection.bounds.minX) * projection.scale,
-    y: viewport.height - projection.offsetY - (y - projection.bounds.minY) * projection.scale,
-    scale: projection.scale
+    x: centerX + (fittedX - centerX) * projection.zoom + projection.panX,
+    y: centerY + (fittedY - centerY) * projection.zoom + projection.panY,
+    scale: projection.scale * projection.zoom
   }
 }
 
 export function mapImageTopLeft(map) {
-  const imageHeight = map.height * map.resolution
+  return mapImagePoint(map, 0, 0)
+}
+
+export function mapImagePoint(map, pixelX, pixelY) {
+  const mapX = pixelX * map.resolution
+  const mapY = (map.height - pixelY) * map.resolution
   return [
-    map.origin_x - Math.sin(map.origin_yaw) * imageHeight,
-    map.origin_y + Math.cos(map.origin_yaw) * imageHeight
+    map.origin_x + Math.cos(map.origin_yaw) * mapX - Math.sin(map.origin_yaw) * mapY,
+    map.origin_y + Math.sin(map.origin_yaw) * mapX + Math.cos(map.origin_yaw) * mapY
   ]
+}
+
+export function projectMapImage(map, viewport, projection) {
+  const origin = projectMapPoint(map, mapImagePoint(map, 0, 0), viewport, projection)
+  const pixelsPerCell = origin.scale * map.resolution
+  return projection.rotateForLandscape
+    ? [0, pixelsPerCell, -pixelsPerCell, 0, origin.x, origin.y]
+    : [pixelsPerCell, 0, 0, pixelsPerCell, origin.x, origin.y]
+}
+
+export function moveMapCamera(camera, viewport, { from, to, factor = 1 }) {
+  const zoom = Math.max(0.25, Math.min(12, camera.zoom * factor))
+  const ratio = zoom / camera.zoom
+  const centerX = viewport.width / 2
+  const centerY = viewport.height / 2
+  return {
+    zoom,
+    panX: to.x - centerX - (from.x - centerX - camera.panX) * ratio,
+    panY: to.y - centerY - (from.y - centerY - camera.panY) * ratio
+  }
 }
 
 export function routeLabelNodeIds(map) {

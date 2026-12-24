@@ -4,7 +4,19 @@
       <text class="ux-section-title">路网 Debug</text>
       <text class="route-map-state" :class="stateTone">{{ stateText }}</text>
     </view>
+    <!-- #ifdef H5 -->
+    <view v-if="hasMap" class="route-map-viewport" :style="{ height: canvasHeight + 'px' }">
+      <view ref="mapSurface" class="route-map-surface"></view>
+      <view class="route-map-controls">
+        <button class="route-map-control" aria-label="放大地图" @click.stop="changeZoom(1.25)">＋</button>
+        <button class="route-map-control" aria-label="缩小地图" @click.stop="changeZoom(0.8)">−</button>
+        <button class="route-map-fit" @click.stop="fitMap">适应路网</button>
+      </view>
+    </view>
+    <!-- #endif -->
+    <!-- #ifndef H5 -->
     <canvas v-if="hasMap" canvas-id="route-mini-map" id="route-mini-map" class="route-map-canvas" :width="canvasWidth" :height="canvasHeight" :style="{ height: canvasHeight + 'px' }"></canvas>
+    <!-- #endif -->
     <view v-else class="route-map-empty">{{ stateText }}</view>
     <view class="route-map-legend">
       <view v-for="item in legend" :key="item.label" class="route-map-legend-item">
@@ -25,7 +37,10 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { fetchVehicleRouteMap, fetchVehicleRouteMapImage } from '../../services/vehicleApi'
 import { ROUTE_ZONE_COLORS } from '../../services/statusApi'
-import { createMapProjection, mapImageTopLeft, projectMapPoint, routeItemColor, routeItemZone, routeLabelNodeIds, zoneColor, DEFAULT_ROUTE_COLOR } from '../../utils/routeMap'
+import { createMapProjection, mapImageTopLeft, projectMapImage, projectMapPoint, routeItemColor, routeItemZone, routeLabelNodeIds, zoneColor, DEFAULT_ROUTE_COLOR } from '../../utils/routeMap'
+// #ifdef H5
+import { mountRouteMapViewport } from '../../utils/routeMapViewport'
+// #endif
 
 const props = defineProps({
   vehicleId: { type: String, required: true },
@@ -37,10 +52,18 @@ const map = ref(null)
 const mapImage = ref('')
 const loading = ref(false)
 const canvasWidth = ref(640)
+// #ifdef H5
+const mapSurface = ref(null)
+// #endif
 const canvasHeight = computed(() => Math.max(360, Math.min(560, Math.round(canvasWidth.value * 0.4))))
 let canvas = null
 let requestVersion = 0
 let resizeHandler = null
+// #ifdef H5
+let viewportController = null
+let decodedMapImage = null
+let surfaceResizeObserver = null
+// #endif
 
 const visualization = computed(() => props.status.route_visualization || {})
 const hasMap = computed(() => Boolean(map.value && visualization.value.map_id && map.value.map_id === visualization.value.map_id))
@@ -78,16 +101,42 @@ const zoneLabels = { charging: '充电区', receiving: '接收区', unloading: '
 const legend = computed(() => Object.entries(ROUTE_ZONE_COLORS).map(([key, color]) => ({ label: zoneLabels[key] || key, color })))
 
 watch(() => visualization.value.map_id, loadMap, { immediate: true })
-watch(() => [props.status.route_visualization, map.value], () => nextTick(measureCanvas), { deep: true })
+watch(() => [props.status.route_visualization, map.value, mapImage.value], () => nextTick(redrawMap), { deep: true })
+// #ifdef H5
+watch(mapSurface, async (surface) => {
+  surfaceResizeObserver?.disconnect()
+  viewportController?.dispose()
+  viewportController = null
+  if (surface) {
+    const measure = () => {
+      const width = Math.max(1, Math.round(surface.getBoundingClientRect().width))
+      if (canvasWidth.value !== width) canvasWidth.value = width
+    }
+    surfaceResizeObserver = new ResizeObserver(measure)
+    surfaceResizeObserver.observe(surface)
+    measure()
+    await nextTick()
+    if (mapSurface.value === surface) viewportController = mountRouteMapViewport(surface, drawRouteMap)
+  }
+}, { flush: 'post' })
+// #endif
 onMounted(() => {
+  // #ifndef H5
   canvas = uni.createCanvasContext('route-mini-map')
   resizeHandler = () => nextTick(measureCanvas)
   if (typeof window !== 'undefined') window.addEventListener('resize', resizeHandler)
   nextTick(measureCanvas)
+  // #endif
 })
 onUnmounted(() => {
   requestVersion += 1
+  // #ifdef H5
+  surfaceResizeObserver?.disconnect()
+  viewportController?.dispose()
+  // #endif
+  // #ifndef H5
   if (resizeHandler && typeof window !== 'undefined') window.removeEventListener('resize', resizeHandler)
+  // #endif
 })
 
 async function loadMap(mapId) {
@@ -98,19 +147,68 @@ async function loadMap(mapId) {
   if (!mapId || !props.vehicleId) return
   loading.value = true
   try {
-    const [metadata, image] = await Promise.all([
+    const [metadata, imageSource] = await Promise.all([
       fetchVehicleRouteMap(props.vehicleId, mapId),
       fetchVehicleRouteMapImage(props.vehicleId, mapId)
     ])
     if (version !== requestVersion || metadata.map_id !== mapId) return
+    // #ifdef H5
+    const image = await decodeMapImage(imageSource)
+    if (version !== requestVersion) return
+    decodedMapImage = image
+    // #endif
     map.value = metadata
-    mapImage.value = image
+    mapImage.value = imageSource
   } catch (error) {
     if (version === requestVersion) map.value = null
   } finally {
     if (version === requestVersion) loading.value = false
   }
 }
+
+// #ifdef H5
+function decodeMapImage(source) {
+  return new Promise((resolve, reject) => {
+    const image = new Image()
+    image.onload = () => resolve(image)
+    image.onerror = () => reject(new Error('地图图片解码失败'))
+    image.src = source
+  })
+}
+
+function drawRouteMap(context, viewport, camera) {
+  canvas = createCanvasAdapter(context)
+  draw(viewport, camera)
+}
+// #endif
+
+function redrawMap() {
+  // #ifdef H5
+  viewportController?.scheduleDraw()
+  // #endif
+  // #ifndef H5
+  nextTick(measureCanvas)
+  // #endif
+}
+
+// #ifdef H5
+function changeZoom(factor) {
+  viewportController?.zoom(factor)
+}
+
+function fitMap() {
+  viewportController?.fit()
+}
+
+function createCanvasAdapter(context) {
+  return Object.assign(context, {
+    setFillStyle(color) { context.fillStyle = color },
+    setStrokeStyle(color) { context.strokeStyle = color },
+    setLineWidth(width) { context.lineWidth = width },
+    setFontSize(size) { context.font = size + 'px sans-serif' }
+  })
+}
+// #endif
 
 function measureCanvas() {
   if (!hasMap.value) return
@@ -126,11 +224,11 @@ function measureCanvas() {
   }).exec()
 }
 
-function draw() {
+function draw(viewport, camera) {
   if (!canvas || !hasMap.value) return
+  viewport = viewport || { width: canvasWidth.value, height: canvasHeight.value }
   const currentMap = map.value
-  const viewport = { width: canvasWidth.value, height: canvasHeight.value }
-  const projection = createMapProjection(currentMap, viewport)
+  const projection = createMapProjection(currentMap, viewport, camera)
   const markerScale = Math.max(0.75, Math.min(1, viewport.width / 1100))
   const labelNodeIds = routeLabelNodeIds(currentMap)
   const labelPositions = []
@@ -141,11 +239,21 @@ function draw() {
   currentMap.route_edges.forEach((edge) => drawEdge(edge, viewport, projection, markerScale, String(edge.id) === String(visualization.value.nearest_edge?.edge_id)))
   currentMap.route_nodes.forEach((node) => drawNode(node, viewport, projection, markerScale, labelNodeIds, labelPositions))
   drawVehicle(viewport, projection, markerScale)
+  // #ifndef H5
   canvas.draw()
+  // #endif
 }
 
 function drawImage(currentMap, viewport, projection) {
   if (!mapImage.value || typeof canvas.drawImage !== 'function') return
+  // #ifdef H5
+  if (!decodedMapImage) return
+  canvas.save()
+  canvas.transform(...projectMapImage(currentMap, viewport, projection))
+  canvas.drawImage(decodedMapImage, 0, 0)
+  canvas.restore()
+  return
+  // #endif
   const origin = projectMapPoint(currentMap, mapImageTopLeft(currentMap), viewport, projection)
   canvas.save()
   canvas.translate(origin.x, origin.y)
@@ -226,6 +334,13 @@ function toRgba(hex, opacity) {
 .route-map-state { font-size: 24rpx; color: #8A5A00; }
 .route-map-state.ok { color: #187A4B; }
 .route-map-canvas { width: 100%; background: #F5F7FA; border-radius: 16rpx; }
+.route-map-viewport { position: relative; width: 100%; overflow: hidden; border-radius: 16rpx; background: #F5F7FA; }
+.route-map-surface { position: absolute; inset: 0; overflow: hidden; touch-action: none; cursor: grab; }
+.route-map-surface:active { cursor: grabbing; }
+.route-map-controls { position: absolute; top: 12px; right: 12px; display: flex; align-items: center; gap: 8px; }
+.route-map-control, .route-map-fit { display: flex; align-items: center; justify-content: center; min-width: 40px; height: 36px; padding: 0 12px; border: 1px solid rgba(209, 217, 227, .9); border-radius: 10px; background: rgba(255, 255, 255, .94); color: #344054; font-size: 16px; line-height: 1; box-shadow: 0 4px 12px rgba(28, 42, 61, .08); }
+.route-map-control::after, .route-map-fit::after { border: 0; }
+.route-map-fit { font-size: 13px; }
 .route-map-empty { height: 260px; display: flex; align-items: center; justify-content: center; color: #6B7280; background: #F5F7FA; border-radius: 16rpx; font-size: 26rpx; }
 .route-map-legend { display: flex; flex-wrap: wrap; gap: 16rpx; margin-top: 16rpx; color: #667085; font-size: 22rpx; }
 .route-map-legend-item { display: flex; align-items: center; gap: 6rpx; }
