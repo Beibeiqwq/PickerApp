@@ -120,7 +120,28 @@ test('camera zoom keeps the pointer anchor fixed and drag follows the pointer', 
     from: anchor,
     to: { x: 125, y: 94 }
   })
-  assert.deepEqual(draggedCamera, { zoom: 2, panX: camera.panX + 20, panY: camera.panY + 20 })
+  assert.deepEqual(draggedCamera, { ...camera, panX: camera.panX + 20, panY: camera.panY + 20 })
+})
+
+test('rotating and zooming a tall map moves the raster and its world points around the same anchor', () => {
+  const portraitMap = { ...map, width: 2, height: 10 }
+  const viewport = { width: 300, height: 200 }
+  const originalCamera = { zoom: 1.2, panX: 17, panY: 6, rotation: 0.3 }
+  const original = createMapProjection(portraitMap, viewport, originalCamera)
+  const worldAnchor = mapImageTopLeft(portraitMap)
+  const from = projectMapPoint(portraitMap, worldAnchor, viewport, original)
+  const to = { x: from.x + 15, y: from.y - 10 }
+  const camera = moveMapCamera(originalCamera, viewport, { from, to, factor: 1.4, rotation: Math.PI / 3 })
+  const projection = createMapProjection(portraitMap, viewport, camera)
+  const anchor = projectMapPoint(portraitMap, worldAnchor, viewport, projection)
+  const corner = projectMapPoint(portraitMap, [0, 22], viewport, projection)
+  const [a, b, , , e, f] = projectMapImage(portraitMap, viewport, projection)
+
+  assert.ok(Math.abs(anchor.x - to.x) < 1e-9)
+  assert.ok(Math.abs(anchor.y - to.y) < 1e-9)
+  assert.ok(Math.abs(projection.rotation - (0.3 + Math.PI / 3)) < 1e-9)
+  assert.ok(Math.abs(e + a * portraitMap.width - corner.x) < 1e-9)
+  assert.ok(Math.abs(f + b * portraitMap.width - corner.y) < 1e-9)
 })
 
 test('portrait maps rotate to use a landscape viewport', () => {

@@ -10,6 +10,8 @@
       <view class="route-map-controls">
         <button class="route-map-control" aria-label="放大地图" @click.stop="changeZoom(1.25)">＋</button>
         <button class="route-map-control" aria-label="缩小地图" @click.stop="changeZoom(0.8)">−</button>
+        <button class="route-map-control" aria-label="逆时针旋转地图" title="逆时针旋转 15°，也可按住右键拖动地图" @click.stop="rotateMap(-1)">↶</button>
+        <button class="route-map-control" aria-label="顺时针旋转地图" title="顺时针旋转 15°，也可按住右键拖动地图" @click.stop="rotateMap(1)">↷</button>
         <button class="route-map-fit" @click.stop="fitMap">适应路网</button>
       </view>
     </view>
@@ -20,10 +22,9 @@
     <view v-else class="route-map-empty">{{ stateText }}</view>
     <view class="route-map-legend">
       <view v-for="item in legend" :key="item.label" class="route-map-legend-item">
-        <view class="route-map-swatch" :style="{ backgroundColor: item.color }"></view>
+        <view class="route-map-swatch" :class="item.shape" :style="{ backgroundColor: item.color }"></view>
         <text>{{ item.label }}</text>
       </view>
-      <view class="route-map-legend-item"><view class="route-map-swatch route-map-vehicle-swatch"></view><text>车辆</text></view>
     </view>
     <view class="route-map-details">
       <text>所在 Zone {{ zoneText }}</text>
@@ -36,8 +37,7 @@
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { fetchVehicleRouteMap, fetchVehicleRouteMapImage } from '../../services/vehicleApi'
-import { ROUTE_ZONE_COLORS } from '../../services/statusApi'
-import { createMapProjection, mapImageTopLeft, projectMapImage, projectMapPoint, routeItemColor, routeItemZone, routeLabelNodeIds, zoneColor, DEFAULT_ROUTE_COLOR } from '../../utils/routeMap'
+import { createMapProjection, mapImageTopLeft, projectMapImage, projectMapPoint, routeLabelNodeIds, zoneColor, ZONE_COLORS, DEFAULT_ROUTE_COLOR } from '../../utils/routeMap'
 // #ifdef H5
 import { mountRouteMapViewport } from '../../utils/routeMapViewport'
 // #endif
@@ -97,8 +97,16 @@ const distanceText = computed(() => {
   const distance = visualization.value.nearest_edge?.distance_m
   return Number.isFinite(Number(distance)) ? Number(distance).toFixed(2) + ' m' : '-'
 })
+const MAP_BACKGROUND = '#e8eef5'
+const ROUTE_COLOR = '#2f7ef7'
+const NODE_COLOR = '#8b5cf6'
 const zoneLabels = { charging: '充电区', receiving: '接收区', unloading: '卸货区', picking: '拣选区', public: '公共区' }
-const legend = computed(() => Object.entries(ROUTE_ZONE_COLORS).map(([key, color]) => ({ label: zoneLabels[key] || key, color })))
+const legend = [
+  { label: '路线', color: ROUTE_COLOR, shape: 'route-map-line-swatch' },
+  { label: '节点', color: NODE_COLOR },
+  { label: '车辆', color: ROUTE_COLOR, shape: 'route-map-vehicle-swatch' },
+  ...Object.entries(ZONE_COLORS).map(([key, color]) => ({ label: zoneLabels[key], color, shape: 'route-map-zone-swatch' }))
+]
 
 watch(() => visualization.value.map_id, loadMap, { immediate: true })
 watch(() => [props.status.route_visualization, map.value, mapImage.value], () => nextTick(redrawMap), { deep: true })
@@ -157,12 +165,15 @@ async function loadMap(mapId) {
     // #ifdef H5
     const image = await decodeMapImage(imageSource)
     if (version !== requestVersion) return
-    decodedMapImage = image
+    decodedMapImage = colorOccupancyMap(image)
     // #endif
     map.value = metadata
     mapImage.value = imageSource
   } catch (error) {
-    if (version === requestVersion) map.value = null
+    if (version === requestVersion) {
+      console.error('路网地图加载失败', error)
+      map.value = null
+    }
   } finally {
     if (version === requestVersion) loading.value = false
   }
@@ -176,6 +187,28 @@ function decodeMapImage(source) {
     image.onerror = () => reject(new Error('地图图片解码失败'))
     image.src = source
   })
+}
+
+function colorOccupancyMap(image) {
+  const raster = document.createElement('canvas')
+  raster.width = image.naturalWidth
+  raster.height = image.naturalHeight
+  const context = raster.getContext('2d')
+  context.drawImage(image, 0, 0)
+  const pixels = context.getImageData(0, 0, raster.width, raster.height)
+  const { data } = pixels
+  // Match the console's default occupancy thresholds and render unknown cells transparently.
+  for (let i = 0; i < data.length; i += 4) {
+    const occupancy = 1 - data[i] / 255
+    if (occupancy <= 0.65 && occupancy >= 0.196) {
+      data[i + 3] = 0
+    } else {
+      const gray = occupancy > 0.65 ? 45 : 250
+      data[i] = data[i + 1] = data[i + 2] = gray
+    }
+  }
+  context.putImageData(pixels, 0, 0)
+  return raster
 }
 
 function drawRouteMap({ canvas: context, viewport, camera }) {
@@ -196,6 +229,10 @@ function redrawMap() {
 // #ifdef H5
 function changeZoom(factor) {
   viewportController?.zoom(factor)
+}
+
+function rotateMap(direction) {
+  viewportController?.rotate(direction * Math.PI / 12)
 }
 
 function fitMap() {
@@ -234,7 +271,7 @@ function draw(viewport, camera) {
   const markerScale = Math.max(0.75, Math.min(1, viewport.width / 1100))
   const labelNodeIds = routeLabelNodeIds(currentMap)
   const labelPositions = []
-  canvas.setFillStyle('#F5F7FA')
+  canvas.setFillStyle(MAP_BACKGROUND)
   canvas.fillRect(0, 0, viewport.width, viewport.height)
   drawImage(currentMap, viewport, projection)
   currentMap.zones.forEach((zone) => drawZone(zone, viewport, projection))
@@ -251,6 +288,7 @@ function drawImage(currentMap, viewport, projection) {
   // #ifdef H5
   if (!decodedMapImage) return
   canvas.save()
+  canvas.imageSmoothingEnabled = false
   canvas.transform(...projectMapImage(currentMap, viewport, projection))
   canvas.drawImage(decodedMapImage, 0, 0)
   canvas.restore()
@@ -284,17 +322,20 @@ function drawEdge(edge, viewport, projection, markerScale, highlighted) {
     if (index === 0) canvas.moveTo(point.x, point.y)
     else canvas.lineTo(point.x, point.y)
   })
-  canvas.setStrokeStyle(highlighted ? '#111827' : routeItemColor(edge))
-  canvas.setLineWidth((highlighted ? 3.5 : 2) * markerScale)
+  canvas.setStrokeStyle(highlighted ? '#f5a524' : ROUTE_COLOR)
+  canvas.setLineWidth((highlighted ? 3.5 : 2.5) * markerScale)
   canvas.stroke()
 }
 
 function drawNode(node, viewport, projection, markerScale, labelNodeIds, labelPositions) {
   const point = projectMapPoint(map.value, [node.x, node.y], viewport, projection)
   canvas.beginPath()
-  canvas.arc(point.x, point.y, 3.5 * markerScale, 0, Math.PI * 2)
-  canvas.setFillStyle(routeItemColor(node))
+  canvas.arc(point.x, point.y, 4.5 * markerScale, 0, Math.PI * 2)
+  canvas.setFillStyle(NODE_COLOR)
   canvas.fill()
+  canvas.setStrokeStyle('#fff')
+  canvas.setLineWidth(1.5 * markerScale)
+  canvas.stroke()
   const overlapsLabel = labelPositions.some((label) =>
     Math.hypot(label.x - point.x, label.y - point.y) < 52 * markerScale)
   if (node.name && labelNodeIds.has(String(node.id)) && !overlapsLabel) {
@@ -309,18 +350,21 @@ function drawVehicle(viewport, projection, markerScale) {
   const pose = visualization.value
   if (isExpired.value || !pose.pose_valid || !Number.isFinite(Number(pose.x))) return
   const point = projectMapPoint(map.value, [pose.x, pose.y], viewport, projection)
-  const angle = -Number(pose.yaw || 0) + Math.PI / 2
+  const angle = projection.rotation + (projection.rotateForLandscape ? Math.PI / 2 : 0) + map.value.origin_yaw - Number(pose.yaw || 0)
   canvas.save()
   canvas.translate(point.x, point.y)
   canvas.rotate(angle)
   canvas.beginPath()
-  canvas.moveTo(0, -10 * markerScale)
-  canvas.lineTo(7 * markerScale, 8 * markerScale)
-  canvas.lineTo(0, 4.5 * markerScale)
-  canvas.lineTo(-7 * markerScale, 8 * markerScale)
+  canvas.moveTo(14 * markerScale, 0)
+  canvas.lineTo(-8 * markerScale, 9 * markerScale)
+  canvas.lineTo(-4 * markerScale, 0)
+  canvas.lineTo(-8 * markerScale, -9 * markerScale)
   canvas.closePath()
-  canvas.setFillStyle('#E54545')
+  canvas.setFillStyle(ROUTE_COLOR)
   canvas.fill()
+  canvas.setStrokeStyle('#fff')
+  canvas.setLineWidth(2 * markerScale)
+  canvas.stroke()
   canvas.restore()
 }
 
@@ -335,19 +379,21 @@ function toRgba(hex, opacity) {
 .route-map-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16rpx; }
 .route-map-state { font-size: 24rpx; color: #8A5A00; }
 .route-map-state.ok { color: #187A4B; }
-.route-map-canvas { width: 100%; background: #F5F7FA; border-radius: 16rpx; }
-.route-map-viewport { position: relative; width: 100%; overflow: hidden; border-radius: 16rpx; background: #F5F7FA; }
+.route-map-canvas { width: 100%; background: #e8eef5; border-radius: 16rpx; }
+.route-map-viewport { position: relative; width: 100%; overflow: hidden; border-radius: 16rpx; background: #e8eef5; }
 .route-map-surface { position: absolute; inset: 0; overflow: hidden; touch-action: none; cursor: grab; }
 .route-map-surface:active { cursor: grabbing; }
-.route-map-controls { position: absolute; top: 12px; right: 12px; display: flex; align-items: center; gap: 8px; }
-.route-map-control, .route-map-fit { display: flex; align-items: center; justify-content: center; min-width: 40px; height: 36px; padding: 0 12px; border: 1px solid rgba(209, 217, 227, .9); border-radius: 10px; background: rgba(255, 255, 255, .94); color: #344054; font-size: 16px; line-height: 1; box-shadow: 0 4px 12px rgba(28, 42, 61, .08); }
+.route-map-controls { position: absolute; top: 12px; right: 12px; left: 12px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; pointer-events: none; }
+.route-map-control, .route-map-fit { display: flex; align-items: center; justify-content: center; min-width: 40px; height: 40px; margin: 0; padding: 0 9px; border: 1px solid rgba(209, 217, 227, .9); border-radius: 10px; background: rgba(255, 255, 255, .94); color: #344054; font-size: 19px; line-height: 1; box-shadow: 0 4px 12px rgba(28, 42, 61, .08); pointer-events: auto; }
 .route-map-control::after, .route-map-fit::after { border: 0; }
 .route-map-fit { font-size: 13px; }
 .route-map-empty { height: 260px; display: flex; align-items: center; justify-content: center; color: #6B7280; background: #F5F7FA; border-radius: 16rpx; font-size: 26rpx; }
 .route-map-legend { display: flex; flex-wrap: wrap; gap: 16rpx; margin-top: 16rpx; color: #667085; font-size: 22rpx; }
 .route-map-legend-item { display: flex; align-items: center; gap: 6rpx; }
 .route-map-swatch { width: 18rpx; height: 18rpx; border-radius: 50%; }
-.route-map-vehicle-swatch { background: #E54545; }
+.route-map-line-swatch { width: 22rpx; height: 5rpx; border-radius: 2rpx; }
+.route-map-vehicle-swatch { border-radius: 0; clip-path: polygon(0 0, 100% 50%, 0 100%, 20% 50%); }
+.route-map-zone-swatch { border-radius: 3rpx; }
 .route-map-details { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16rpx; margin-top: 16rpx; color: #475467; font-size: 24rpx; }
 .route-map-details text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 640px) {

@@ -241,24 +241,25 @@ function billingEnabled(vehicle) {
 <style scoped>
 .fleet {
   display: grid;
-  gap: 16px;
+  gap: 24px;
   min-width: 0;
+  padding-block: 24px 36px;
 }
 
 .fleet-summary {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
+  gap: 16px;
 }
 
 .fleet-metric {
   display: grid;
-  gap: 5px;
+  gap: 8px;
   width: 100%;
   margin: 0;
-  padding: 13px 16px;
+  padding: 16px 20px;
   border: 1px solid #e2e8f0;
-  border-radius: 12px;
+  border-radius: 14px;
   background: #fff;
   text-align: left;
   line-height: 1.3;
@@ -295,8 +296,9 @@ function billingEnabled(vehicle) {
   min-width: 0;
   overflow: hidden;
   border: 1px solid #e2e8f0;
-  border-radius: 12px;
+  border-radius: 16px;
   background: #fff;
+  box-shadow: 0 8px 24px rgb(15 23 42 / 4%);
 }
 
 .fleet-toolbar,
@@ -312,13 +314,17 @@ function billingEnabled(vehicle) {
 .fleet-footer {
   flex-wrap: wrap;
   justify-content: space-between;
-  padding: 13px 16px;
+  padding: 18px 20px;
+}
+
+.fleet-toolbar {
+  gap: 16px;
 }
 
 .fleet-search {
   flex: 0 1 360px;
   min-width: 200px;
-  min-height: 36px;
+  min-height: 42px;
   padding: 0 10px;
   border: 1px solid #ccd7e3;
   border-radius: 8px;
@@ -351,9 +357,9 @@ function billingEnabled(vehicle) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 36px;
+  min-height: 42px;
   margin: 0;
-  padding: 0 10px;
+  padding: 0 12px;
   border: 1px solid #d1dde7;
   border-radius: 8px;
   background: #fff;
@@ -378,7 +384,7 @@ function billingEnabled(vehicle) {
   display: grid;
   justify-items: start;
   gap: 12px;
-  margin: 0 16px 16px;
+  margin: 0 20px 20px;
   padding: 16px;
   border: 1px solid #e2e8f0;
   border-radius: 8px;
@@ -419,7 +425,7 @@ function billingEnabled(vehicle) {
 }
 
 .fleet-table.is-table {
-  min-width: 700px;
+  min-width: 720px;
 }
 
 .fleet-row {
@@ -432,7 +438,8 @@ function billingEnabled(vehicle) {
   grid-template-columns: minmax(138px, 1.5fr) minmax(66px, .7fr) minmax(64px, .75fr)
     minmax(126px, 1.15fr) minmax(90px, .95fr) minmax(134px, 1.05fr);
   align-items: center;
-  padding: 10px 16px;
+  gap: 12px;
+  padding: 16px 20px;
 }
 
 /* #ifdef MP-WEIXIN */
@@ -447,7 +454,7 @@ function billingEnabled(vehicle) {
 }
 
 .fleet-head {
-  min-height: 40px;
+  min-height: 48px;
   border-top: 1px solid #e2e8f0;
   background: #f5f8fb;
   color: #536377;
@@ -456,7 +463,7 @@ function billingEnabled(vehicle) {
 }
 
 .fleet-record {
-  min-height: 62px;
+  min-height: 80px;
 }
 
 .fleet-record + .fleet-record {
@@ -514,20 +521,27 @@ function billingEnabled(vehicle) {
 
 .fleet-table:not(.is-table) {
   display: grid;
-  gap: 10px;
-  padding: 0 12px 12px;
+  gap: 14px;
+  padding: 0 16px 16px;
 }
 
 .fleet-table:not(.is-table) .fleet-record {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: start;
-  padding: 12px;
+  gap: 14px 12px;
+  padding: 16px;
   border: 1px solid #e6edf3;
-  border-radius: 10px;
+  border-radius: 12px;
   background: #fcfdff;
 }
 
+.fleet-table:not(.is-table) .fleet-identity {
+  grid-area: 1 / 1 / 2 / -1;
+  padding-right: 60px;
+}
+
 .fleet-table:not(.is-table) .fleet-status {
+  grid-area: 1 / 2 / 2 / -1;
   justify-self: end;
 }
 
@@ -536,12 +550,13 @@ function billingEnabled(vehicle) {
   grid-column: 1 / -1;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-self: end;
-  padding-top: 10px;
+  padding-top: 14px;
   border-top: 1px solid #edf1f5;
 }
 
 .fleet-table:not(.is-table) .fleet-row-actions .fleet-button {
   width: 100%;
+  min-height: 40px;
 }
 
 .fleet-table:not(.is-table) .fleet-row-actions .fleet-button:only-child {
@@ -570,14 +585,45 @@ function billingEnabled(vehicle) {
   color: #b42318;
 }
 
+@media (min-width: 390px) and (max-width: 767px) {
+  .fleet-table:not(.is-table) .fleet-record {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 599px) {
+  .fleet {
+    gap: 18px;
+    padding: 20px 16px 28px;
+  }
+
   .fleet-summary {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
+    gap: 10px;
+  }
+
+  .fleet-metric {
+    gap: 4px;
+    padding: 12px 14px;
+  }
+
+  .fleet-toolbar,
+  .fleet-footer {
+    padding-inline: 16px;
   }
 
   .fleet-search {
     flex-basis: 100%;
+  }
+
+  .fleet-toolbar .fleet-actions {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+  }
+
+  .fleet-form {
+    margin-inline: 16px;
   }
 
   .fleet-form-fields {

@@ -10,6 +10,7 @@ export function mountRouteMapViewport(surface, draw) {
   const context = canvas.getContext('2d')
   const pointers = new Map()
   let camera = FIT_ROUTE_CAMERA
+  let rotationPointer = null
   let frame = 0
 
   function render() {
@@ -40,13 +41,23 @@ export function mountRouteMapViewport(surface, draw) {
     move(rect, { from: anchor, to: anchor, factor })
   }
 
+  function rotate(rotation, rect = canvas.getBoundingClientRect()) {
+    const center = { x: rect.width / 2, y: rect.height / 2 }
+    move(rect, { from: center, to: center, rotation })
+  }
+
   function fit() {
     camera = FIT_ROUTE_CAMERA
     scheduleDraw()
   }
 
   function start(event) {
-    if (event.button !== 0 || pointers.size >= 2) return
+    if (event.button !== 0 && event.button !== 2) return
+    if (rotationPointer !== null || pointers.size >= 2) return
+    if (event.button === 2) {
+      if (pointers.size) return
+      rotationPointer = event.pointerId
+    }
     canvas.setPointerCapture(event.pointerId)
     pointers.set(event.pointerId, pointerPoint(event, canvas.getBoundingClientRect()))
   }
@@ -57,11 +68,20 @@ export function mountRouteMapViewport(surface, draw) {
     const before = gestureCenter(pointers.values())
     pointers.set(event.pointerId, pointerPoint(event, rect))
     const after = gestureCenter(pointers.values())
-    move(rect, { from: before, to: after, factor: after.distance / before.distance })
+    if (event.pointerId === rotationPointer) {
+      rotate((after.x - before.x) * 0.01, rect)
+      return
+    }
+    move(rect, {
+      from: before, to: after,
+      factor: after.distance / before.distance,
+      rotation: after.angle - before.angle
+    })
   }
 
   function end(event) {
     pointers.delete(event.pointerId)
+    if (event.pointerId === rotationPointer) rotationPointer = null
   }
 
   canvas.addEventListener('pointerdown', start)
@@ -69,6 +89,7 @@ export function mountRouteMapViewport(surface, draw) {
   canvas.addEventListener('pointerup', end)
   canvas.addEventListener('pointercancel', end)
   canvas.addEventListener('lostpointercapture', end)
+  canvas.addEventListener('contextmenu', (event) => event.preventDefault())
   canvas.addEventListener('wheel', (event) => {
     event.preventDefault()
     if (!event.deltaY) return
@@ -79,7 +100,7 @@ export function mountRouteMapViewport(surface, draw) {
   resize.observe(canvas)
 
   return {
-    fit, zoom, scheduleDraw,
+    fit, zoom, rotate, scheduleDraw,
     dispose() {
       resize.disconnect()
       cancelAnimationFrame(frame)
@@ -94,10 +115,13 @@ function pointerPoint(event, rect) {
 
 function gestureCenter(points) {
   const [first, second] = points
-  if (!second) return { ...first, distance: 1 }
+  if (!second) return { ...first, distance: 1, angle: 0 }
+  const dx = second.x - first.x
+  const dy = second.y - first.y
   return {
     x: (first.x + second.x) / 2,
     y: (first.y + second.y) / 2,
-    distance: Math.max(1, Math.hypot(first.x - second.x, first.y - second.y))
+    distance: Math.max(1, Math.hypot(dx, dy)),
+    angle: Math.atan2(dy, dx)
   }
 }

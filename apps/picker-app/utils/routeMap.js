@@ -7,7 +7,7 @@ export const ZONE_COLORS = Object.freeze({
 })
 
 export const DEFAULT_ROUTE_COLOR = '#526478'
-export const FIT_ROUTE_CAMERA = Object.freeze({ zoom: 1, panX: 0, panY: 0 })
+export const FIT_ROUTE_CAMERA = Object.freeze({ zoom: 1, panX: 0, panY: 0, rotation: 0 })
 
 export function mapWorldBounds(map, rotateForLandscape = false) {
   const points = []
@@ -46,6 +46,7 @@ export function createMapProjection(map, viewport, camera = FIT_ROUTE_CAMERA) {
     Math.max(1, viewport.width - padding * 2) / width,
     Math.max(1, viewport.height - padding * 2) / height
   )
+  const rotation = camera.rotation ?? 0
   return {
     bounds,
     rotateForLandscape,
@@ -54,7 +55,10 @@ export function createMapProjection(map, viewport, camera = FIT_ROUTE_CAMERA) {
     offsetY: (viewport.height - height * scale) / 2,
     zoom: camera.zoom ?? 1,
     panX: camera.panX ?? 0,
-    panY: camera.panY ?? 0
+    panY: camera.panY ?? 0,
+    rotation,
+    cosRotation: Math.cos(rotation),
+    sinRotation: Math.sin(rotation)
   }
 }
 
@@ -69,9 +73,11 @@ export function projectMapPoint(map, point, viewport, projection = createMapProj
   const centerY = viewport.height / 2
   const fittedX = projection.offsetX + (x - projection.bounds.minX) * projection.scale
   const fittedY = viewport.height - projection.offsetY - (y - projection.bounds.minY) * projection.scale
+  const dx = (fittedX - centerX) * projection.zoom
+  const dy = (fittedY - centerY) * projection.zoom
   return {
-    x: centerX + (fittedX - centerX) * projection.zoom + projection.panX,
-    y: centerY + (fittedY - centerY) * projection.zoom + projection.panY,
+    x: centerX + projection.cosRotation * dx - projection.sinRotation * dy + projection.panX,
+    y: centerY + projection.sinRotation * dx + projection.cosRotation * dy + projection.panY,
     scale: projection.scale * projection.zoom
   }
 }
@@ -92,20 +98,28 @@ export function mapImagePoint(map, pixelX, pixelY) {
 export function projectMapImage(map, viewport, projection) {
   const origin = projectMapPoint(map, mapImagePoint(map, 0, 0), viewport, projection)
   const pixelsPerCell = origin.scale * map.resolution
+  const cos = projection.cosRotation * pixelsPerCell
+  const sin = projection.sinRotation * pixelsPerCell
   return projection.rotateForLandscape
-    ? [0, pixelsPerCell, -pixelsPerCell, 0, origin.x, origin.y]
-    : [pixelsPerCell, 0, 0, pixelsPerCell, origin.x, origin.y]
+    ? [-sin, cos, -cos, -sin, origin.x, origin.y]
+    : [cos, sin, -sin, cos, origin.x, origin.y]
 }
 
-export function moveMapCamera(camera, viewport, { from, to, factor = 1 }) {
+export function moveMapCamera(camera, viewport, { from, to, factor = 1, rotation = 0 }) {
   const zoom = Math.max(0.25, Math.min(12, camera.zoom * factor))
   const ratio = zoom / camera.zoom
   const centerX = viewport.width / 2
   const centerY = viewport.height / 2
+  const dx = (from.x - centerX - camera.panX) * ratio
+  const dy = (from.y - centerY - camera.panY) * ratio
+  const cos = Math.cos(rotation)
+  const sin = Math.sin(rotation)
+  const nextRotation = (camera.rotation ?? 0) + rotation
   return {
     zoom,
-    panX: to.x - centerX - (from.x - centerX - camera.panX) * ratio,
-    panY: to.y - centerY - (from.y - centerY - camera.panY) * ratio
+    panX: to.x - centerX - (cos * dx - sin * dy),
+    panY: to.y - centerY - (sin * dx + cos * dy),
+    rotation: Math.atan2(Math.sin(nextRotation), Math.cos(nextRotation))
   }
 }
 
