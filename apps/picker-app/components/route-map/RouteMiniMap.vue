@@ -1,7 +1,7 @@
 <template>
   <view class="route-map-card">
     <view class="route-map-header">
-      <text class="ux-section-title">路网 Debug</text>
+      <text class="ux-section-title">小车实时位置显示</text>
       <text class="route-map-state" :class="stateTone">{{ stateText }}</text>
     </view>
     <!-- #ifdef H5 -->

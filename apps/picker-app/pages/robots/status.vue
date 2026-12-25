@@ -12,7 +12,7 @@
 
       <template v-else>
         <RouteMiniMap :vehicle-id="vehicleId" :status="status" :stream-connected="streamConnected" />
-        <view class="ux-split-layout">
+        <view class="ux-split-layout status-layout">
           <view class="ux-split-panel">
             <view class="status-hero" :class="overallTone">
               <view>
@@ -210,6 +210,10 @@ function goDeposit() {
 </script>
 
 <style scoped>
+.status-layout {
+  margin-top: 32rpx;
+}
+
 .status-panels {
   margin-bottom: 22rpx;
 }
